@@ -1,6 +1,6 @@
 ﻿# AniQuizz
 
-Devine l'animé à son opening ou son ending, seul ou en salon avec tes amis Ednid, sur les animés que vous avez vus. Un logiciel de la boutique **Ednid Factory**.
+Devine l'animé à son opening ou son ending, seul ou en salon avec tes amis Ednid, sur les animés que vous avez vus. Un jeu de la boutique **Ednid Factory** (rayon Jeux).
 
 ## Lancer
 
