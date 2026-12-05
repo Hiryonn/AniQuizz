@@ -82,7 +82,10 @@ app.whenReady().then(async () => {
     await until(host, 'S.game && S.game.state.phase === "round"', 90000);
     await js(host, `(() => { const i = document.querySelector('#answer'); i.value = 'one p'; i.dispatchEvent(new Event('input')); return true; })()`);
     await shot(host, '4-manche-solo');
-    console.log('audio solo :', await js(host, 'JSON.stringify({ src: player.currentSrc, ready: player.readyState, err: player.error && player.error.code })'));
+    const audioState = () => js(host, 'JSON.stringify({ src: player.currentSrc, ready: player.readyState, t: Math.round(player.currentTime * 10) / 10, paused: player.paused, err: player.error && player.error.code })');
+    console.log('audio solo :', await audioState());
+    await sleep(2000);
+    console.log('audio solo 2 s après :', await audioState());
     await js(host, "S.game.answer('One Piece')");
     await until(host, 'S.game.state.phase === "reveal"', 30000);
     await shot(host, '5-revelation-solo');

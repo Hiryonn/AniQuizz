@@ -20,8 +20,15 @@ class Catalogue {
   get list() { return Object.values(this.data.animes); }
   get(id) { return this.data.animes[id] || null; }
 
-  // Animés jouables : au moins un OP ou un ED connu
-  playable() { return this.list.filter(a => (a.themes || []).length); }
+  // Animés jouables : au moins un OP ou un ED qu'on peut écouter sur AnimeThemes
+  playable() {
+    const out = [];
+    for (const a of this.list) {
+      const themes = (a.themes || []).filter(t => t.audio);
+      if (themes.length) out.push(themes.length === a.themes.length ? a : { ...a, themes });
+    }
+    return out;
+  }
 
   rank() {
     const all = this.list.slice().sort((a, b) => (b.popularity || 0) - (a.popularity || 0));

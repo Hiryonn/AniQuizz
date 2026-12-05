@@ -23,7 +23,7 @@ class LocalRoom {
 
 /* ------------------------------------ Partie ------------------------------------ */
 /**
- * new Game({ room, me: { uid, name, avatar }, host: bool, api, seen: [ids], source })
+ * new Game({ room, me: { uid, name, avatar }, host: bool, api, seen: [ids], mode })
  * game.on('change', state => …) à chaque changement ; game.state contient tout ce qu'il faut afficher.
  */
 class Game {
@@ -287,7 +287,7 @@ class Game {
       upcoming = next(); // on cherche le suivant pendant la manche
       const durationMs = st.duration * 1000;
       const room = Math.max(0, (c.audio.length || 30) - st.duration - 1);
-      const startAt = c.audio.source === 'itunes' ? Math.floor(Math.random() * (room + 1)) : 5 + Math.floor(Math.random() * Math.min(40, room));
+      const startAt = 5 + Math.floor(Math.random() * Math.max(1, Math.min(40, room))); // le générique dure ~90 s
       this.answers = {};
       this.skipped = new Set();
       this.loaded = new Set();

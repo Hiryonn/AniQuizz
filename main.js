@@ -5,7 +5,6 @@ const fs = require('fs');
 const ednidLink = require('./src/ednid-link'); // compte, thème, présence (launcher Ednid Factory)
 const anilist = require('./src/anilist');
 const themes = require('./src/themes');
-const preview = require('./src/preview');
 const frtitles = require('./src/frtitles');
 const cloud = require('./src/cloud');
 const seen = require('./src/seen');
@@ -18,17 +17,16 @@ let DATA_DIR;
 
 const store = {
   settings: {
-    source: 'itunes', // itunes (extraits officiels Apple Music) | animethemes (génériques AnimeThemes, lecture en ligne)
     volume: 0.7,
     name: '', // pseudo hors compte Ednid
     last: { rounds: 15, duration: 20, types: 'both', difficulty: 'melange', discovery: 0.2 },
   },
   catalogue: { animes: {}, popularAt: 0 },
-  previews: {}, // "id:slug" -> { url, link, track, artist, artwork, at } | { none: true, at }
+  reported: {}, // "id:slug" -> date : extraits signalés, plus joués
   translations: {},
   history: [], // parties jouées
 };
-const FILES = { settings: 'settings.json', catalogue: 'catalogue.json', previews: 'previews.json', translations: 'translations.json', history: 'history.json' };
+const FILES = { settings: 'settings.json', catalogue: 'catalogue.json', reported: 'reported.json', translations: 'translations.json', history: 'history.json' };
 
 /* --------------------------------- Stockage --------------------------------- */
 function loadAll() {
@@ -112,50 +110,12 @@ async function ensureCatalogue(extraIds = []) {
 }
 
 /* ----------------------------------- Extraits ----------------------------------- */
-const PREVIEW_RETRY = 30 * 86400 * 1000;
-let gameActive = 0;
-async function audioFor(animeId, slug, source) {
+// Le générique est lu en ligne depuis AnimeThemes (a.animethemes.moe) : rien n'est téléchargé.
+// Un extrait signalé « mauvais » n'est plus joué.
+function audioFor(animeId, slug) {
   const t = catalogue.theme(animeId, slug);
-  if (!t) return null;
-  if (source === 'animethemes') {
-    if (!t.audio) return null;
-    return { url: t.audio, source: 'animethemes', link: '', label: 'AnimeThemes', length: 90 };
-  }
-  const key = `${animeId}:${slug}`;
-  let hit = store.previews[key];
-  if (hit && hit.bad) return null;
-  if (!hit || (hit.none && Date.now() - hit.at > PREVIEW_RETRY)) {
-    try {
-      const r = await preview.find(t);
-      hit = r ? { ...r, at: Date.now() } : { none: true, at: Date.now() };
-    } catch (e) {
-      if (e.busy || e.network) return null; // réessayé une autre fois
-      hit = { none: true, at: Date.now() };
-    }
-    store.previews[key] = hit;
-    save('previews');
-  }
-  if (hit.none) return null;
-  return { url: hit.url, source: 'itunes', link: hit.link, label: 'Apple Music', track: hit.track, artist: hit.artist, artwork: hit.artwork, length: 30 };
-}
-
-// En arrière-plan, hors partie : on cherche les extraits des animés que j'ai vus (OP1, ED1)
-let warming = false;
-async function warmPreviews() {
-  if (warming || store.settings.source !== 'itunes') return;
-  warming = true;
-  try {
-    const todo = [];
-    for (const id of mySeen.ids) {
-      const a = catalogue.get(id);
-      if (!a) continue;
-      for (const t of (a.themes || []).filter(x => x.seq === 1)) if (!store.previews[`${id}:${t.slug}`]) todo.push([id, t.slug]);
-    }
-    for (const [id, slug] of todo.slice(0, 150)) {
-      while (gameActive) await new Promise(r => setTimeout(r, 5000));
-      await audioFor(id, slug, 'itunes').catch(() => null);
-    }
-  } finally { warming = false; }
+  if (!t || !t.audio || store.reported[`${animeId}:${slug}`]) return null;
+  return { url: t.audio, source: 'animethemes', length: 90 };
 }
 
 function revealInfo(animeId, slug) {
@@ -197,12 +157,12 @@ function registerIpc() {
     const list = Q.pick(catalogue.playable(), players || [], s || {}, community, Date.now());
     return list;
   }));
-  ipcMain.handle('game:audio', wrap((animeId, slug, source) => audioFor(+animeId, slug, source || store.settings.source)));
+  ipcMain.handle('game:audio', wrap((animeId, slug) => audioFor(+animeId, slug)));
   ipcMain.handle('game:reveal', (_e, animeId, slug) => revealInfo(+animeId, slug));
-  ipcMain.handle('game:active', (_e, on) => { gameActive = on ? 1 : 0; if (!on) setTimeout(() => warmPreviews().catch(() => {}), 3000); });
+  ipcMain.handle('game:active', () => true);
   ipcMain.handle('game:report', (_e, animeId, slug) => {
-    store.previews[`${+animeId}:${slug}`] = { bad: true, at: Date.now() };
-    save('previews');
+    store.reported[`${+animeId}:${slug}`] = Date.now();
+    save('reported');
     return true;
   });
   ipcMain.handle('game:finished', (_e, summary) => {
@@ -213,7 +173,6 @@ function registerIpc() {
   });
 
   ipcMain.handle('settings:set', (_e, patch) => {
-    if (patch && ['itunes', 'animethemes'].includes(patch.source)) store.settings.source = patch.source;
     if (patch && typeof patch.volume === 'number') store.settings.volume = Math.max(0, Math.min(1, patch.volume));
     if (patch && typeof patch.name === 'string') store.settings.name = patch.name.trim().slice(0, 24);
     if (patch && patch.last && typeof patch.last === 'object') {
@@ -235,7 +194,7 @@ function registerIpc() {
     return { url: acc.supabase.url, anonKey: acc.supabase.anonKey, accessToken: acc.supabase.accessToken, user: acc.user };
   });
   ipcMain.handle('open:external', (_e, url) => {
-    if (/^https:\/\/(music\.apple\.com|itunes\.apple\.com|animethemes\.moe)\//i.test(String(url))) shell.openExternal(url);
+    if (/^https:\/\/animethemes\.moe\//i.test(String(url))) shell.openExternal(url);
   });
 }
 
@@ -276,7 +235,7 @@ app.whenReady().then(async () => {
   if (process.platform === 'win32') app.setAppUserModelId('com.ednidfactory.aniquizz');
   const nf = (...a) => net.fetch(...a);
   anilist.setFetch(nf, typeof fetch === 'function' ? (...a) => fetch(...a) : null);
-  for (const m of [themes, preview, frtitles, cloud]) m.setFetch(nf);
+  for (const m of [themes, frtitles, cloud]) m.setFetch(nf);
   DATA_DIR = path.join(app.getPath('userData'), 'data');
   fs.mkdirSync(DATA_DIR, { recursive: true });
   loadAll();
@@ -294,7 +253,6 @@ app.whenReady().then(async () => {
     await ensureCatalogue().catch(() => {});
     await refreshCommunity(true).catch(() => {});
     send('community:changed', { status: community.status, total: community.total });
-    warmPreviews().catch(() => {});
   });
   ipcMain.on('account:changed', async () => {
     await refreshSeen().catch(() => {});

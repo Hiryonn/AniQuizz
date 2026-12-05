@@ -21,7 +21,6 @@ const ICONS = {
   solo: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3a9 9 0 0 0-9 9v5a3 3 0 0 0 3 3h1a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1H5a7 7 0 0 1 14 0h-2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1a3 3 0 0 0 3-3v-5a9 9 0 0 0-9-9z"/></svg>',
   create: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-7 1.6-7 4v2h11.3A6 6 0 0 1 13 17c0-1.4.5-2.7 1.3-3.7A13 13 0 0 0 9 13zm10-1h-2v3h-3v2h3v3h2v-3h3v-2h-3z"/></svg>',
   join: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M10 17l1.4 1.4L17.8 12l-6.4-6.4L10 7l4 4H3v2h11zm9-14h-7v2h7v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg>',
-  apple: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.6 2.1-3.7-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.7.9-.8 0-2-.9-3.2-.9-1.7 0-3.2 1-4 2.4-1.7 3-.4 7.4 1.2 9.8.8 1.2 1.8 2.5 3 2.4 1.2 0 1.7-.8 3.1-.8s1.9.8 3.2.8c1.3 0 2.2-1.2 3-2.4.9-1.4 1.3-2.7 1.3-2.8 0 0-2.4-.9-2.4-3.7zM14 5.3c.7-.8 1.1-1.9 1-3-1 0-2.1.7-2.8 1.5-.6.7-1.2 1.8-1 2.9 1 .1 2.1-.6 2.8-1.4z"/></svg>',
 };
 
 function toast(msg, ms = 3200) {
@@ -217,14 +216,13 @@ function renderSetup(mode) {
     <div class="card">
       <h2>C'est parti ?</h2>
       <p class="muted" style="line-height:1.5">${S.st.seen.count ? `Les génériques viennent surtout des <b>${S.st.seen.count}</b> animés que tu as vus.` : 'Aucun animé vu trouvé : les génériques viennent des animés les plus suivis.'}</p>
-      <p class="muted" style="line-height:1.5">Extraits : <b>${S.st.settings.source === 'animethemes' ? 'génériques AnimeThemes' : 'extraits officiels Apple Music (30 s)'}</b> <a class="link" id="chgSource">changer</a></p>
+      <p class="muted" style="line-height:1.5">Extraits : génériques lus en ligne depuis AnimeThemes.moe.</p>
       <div class="actions" style="justify-content:stretch;flex-direction:column">
         <button class="btn primary big" id="start" ${ready ? '' : 'disabled'}>${ready ? 'Lancer la partie' : 'Catalogue en préparation…'}</button>
         <button class="btn ghost" id="back">Retour</button>
       </div>
     </div></div></div>`;
   bindSettings($('#form'), s, () => api.setSettings({ last: s }));
-  $('#chgSource').onclick = openSettings;
   $('#back').onclick = renderHome;
   $('#start').onclick = () => startSolo(s);
 }
@@ -502,7 +500,6 @@ function revealHtml(rv, round) {
     : 'Difficulté selon la popularité';
   const fromP = rv.from && S.game.state.players.find(p => p.key === rv.from);
   const seenBy = (rv.seenBy || []).length;
-  const source = round && round.audio && round.audio.source;
   return `
     <div class="round-no">Manche ${rv.i} / ${round ? round.total : ''}</div>
     <div class="reveal">
@@ -522,16 +519,15 @@ function revealHtml(rv, round) {
       </div>
     </div>
     <div class="attrib">
-      ${source === 'itunes'
-        ? `<span>Extrait de 30 s fourni par Apple Music</span><span class="grow"></span>${rv.link ? `<button class="store-badge" id="storeLink">${ICONS.apple} Écouter sur Apple Music</button>` : ''}<button class="btn ghost small" id="report">Mauvais extrait ?</button>`
-        : '<span>Générique : AnimeThemes.moe</span><span class="grow"></span>'}
+      <span>Extraits : <button class="link" id="atLink">AnimeThemes.moe</button></span><span class="grow"></span>
+      ${S.game.isHost ? '<button class="btn ghost small" id="report">Mauvais extrait ?</button>' : ''}
     </div>`;
 }
 
 function bindReveal() {
   const rv = S.game.state.reveal;
-  const b = $('#storeLink');
-  if (b) b.onclick = () => api.openExternal(rv.link);
+  const b = $('#atLink');
+  if (b) b.onclick = () => api.openExternal('https://animethemes.moe/');
   const r = $('#report');
   if (r) r.onclick = async () => { await api.report(rv.animeId, rv.slug); r.disabled = true; r.textContent = 'Signalé : il ne sera plus joué'; };
 }
@@ -604,22 +600,14 @@ function openSettings() {
   const root = $('#modalRoot');
   root.innerHTML = `<div class="modal-bg"><div class="modal">
     <h2>Réglages</h2>
-    <div class="field"><label>Source des extraits</label>
-      <label class="option ${st.source === 'itunes' ? 'on' : ''}"><input type="radio" name="src" value="itunes" ${st.source === 'itunes' ? 'checked' : ''}><div><b>Extraits officiels (Apple Music)</b><span>Extrait de 30 s du morceau, fourni par Apple, avec un lien pour l'écouter sur Apple Music. Version single (pas toujours celle du générique) ; certains morceaux sont introuvables et sont sautés.</span></div></label>
-      <label class="option ${st.source === 'animethemes' ? 'on' : ''}"><input type="radio" name="src" value="animethemes" ${st.source === 'animethemes' ? 'checked' : ''}><div><b>Génériques AnimeThemes</b><span>Le générique tel qu'il passe dans l'animé, lu en ligne depuis AnimeThemes.moe (rien n'est téléchargé). Presque tous les génériques sont disponibles.</span></div></label>
-      <div class="hint">En salon, c'est le réglage de l'hôte qui compte.</div>
+    <div class="field"><label>Extraits</label>
+      <div class="note" style="margin-top:0">Les génériques tels qu'ils passent dans l'animé, lus en ligne depuis AnimeThemes.moe : rien n'est téléchargé sur ton PC.</div>
     </div>
     <div class="field"><label>Volume</label><div class="range"><input type="range" id="vol" min="0" max="100" value="${Math.round(st.volume * 100)}"><b id="volv">${Math.round(st.volume * 100)} %</b></div></div>
     ${canSalon() ? '' : `<div class="field"><label>Ton pseudo (partie solo)</label><input class="text-input" id="pseudo" maxlength="24" value="${esc(st.name || '')}" placeholder="Toi"></div>`}
     <div class="note">AniQuizz ${esc(S.st.version)} · Titres et affiches : AniList · Openings et endings : AnimeThemes.moe · Titres français : Wikidata.</div>
     <div class="actions"><button class="btn primary" id="close">Fermer</button></div>
   </div></div>`;
-  root.querySelectorAll('input[name="src"]').forEach(r => {
-    r.onchange = async () => {
-      root.querySelectorAll('.option').forEach(o => o.classList.toggle('on', o.contains(r)));
-      S.st.settings = await api.setSettings({ source: r.value });
-    };
-  });
   const vol = $('#vol');
   vol.oninput = () => { $('#volv').textContent = vol.value + ' %'; player.volume = vol.value / 100; S.st.settings.volume = vol.value / 100; };
   vol.onchange = () => api.setSettings({ volume: vol.value / 100 });

@@ -1,7 +1,8 @@
 // Openings et endings : API publique d'AnimeThemes (GraphQL, https://api-docs.animethemes.moe).
 // Usage non commercial, 90 requêtes par minute au plus (conditions : animethemes.moe/about/terms-of-service).
-// On ne prend que les informations (quel morceau, quel artiste, OP ou ED, pour quel animé) ;
-// le lien audio n'est gardé que pour la source « AnimeThemes » (lecture en ligne, rien n'est téléchargé).
+// On garde les informations (quel morceau, quel artiste, OP ou ED, pour quel animé) et le lien
+// du fichier audio, lu en ligne pendant la partie : rien n'est téléchargé ni gardé sur le PC.
+// Une requête toutes les 0,8 s au plus (75 par minute, sous leur limite de 90).
 'use strict';
 
 const ENDPOINT = 'https://rs.animethemes.moe/graphql';

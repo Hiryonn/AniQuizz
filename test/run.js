@@ -7,7 +7,6 @@ const path = require('path');
 const vm = require('vm');
 
 const Q = require('../src/quiz');
-const preview = require('../src/preview');
 const themes = require('../src/themes');
 const seen = require('../src/seen');
 const { Catalogue } = require('../src/catalogue');
@@ -107,22 +106,6 @@ test('points et classement', () => {
 });
 
 /* ----------------------------------- Extraits ----------------------------------- */
-test('extraits Apple : bon interprète et bon titre seulement', () => {
-  const theme = { song: 'Yuusha', artists: [{ name: 'YOASOBI', native: 'YOASOBI' }] };
-  const res = [
-    { kind: 'song', trackName: 'Idol', artistName: 'YOASOBI', previewUrl: 'x' },
-    { kind: 'song', trackName: 'Yuusha', artistName: 'Someone Else', previewUrl: 'y' },
-    { kind: 'song', trackName: 'Yuusha (Instrumental)', artistName: 'YOASOBI', previewUrl: 'z' },
-    { kind: 'song', trackName: 'Yuusha', artistName: 'YOASOBI', previewUrl: 'ok' },
-  ];
-  assert.strictEqual(preview.match(res, theme).previewUrl, 'ok');
-  // titre japonais chez Apple : premier résultat du bon interprète
-  assert.strictEqual(preview.match([{ kind: 'song', trackName: '勇者', artistName: 'YOASOBI', previewUrl: 'jp' }], theme).previewUrl, 'jp');
-  // titre latin différent : refusé
-  assert.strictEqual(preview.match([{ kind: 'song', trackName: 'Idol', artistName: 'YOASOBI', previewUrl: 'x' }], theme), null);
-  assert.strictEqual(preview.match([], theme), null);
-});
-
 test('AnimeThemes : thèmes sans NSFW ni spoiler, interprètes', () => {
   const t = themes.slimTheme({
     type: 'OP', sequence: 1, slug: 'OP1',
@@ -161,7 +144,7 @@ test('catalogue : populaires + listes, thèmes, rang de popularité', async () =
       popular: async () => { calls.popular++; return [mk(1, 900), mk(2, 500), mk(3, 100)]; },
       cards: async (ids) => { calls.cards.push(...ids); return ids.map(id => mk(id, 10)); },
     },
-    themes: { forAnime: async (ids) => { calls.themes.push(...ids); return new Map(ids.map(id => [id, id === 3 ? [] : [{ slug: 'OP1', type: 'OP', seq: 1 }]])); } },
+    themes: { forAnime: async (ids) => { calls.themes.push(...ids); return new Map(ids.map(id => [id, id === 3 ? [] : id === 42 ? [{ slug: 'OP1', type: 'OP', seq: 1, audio: '' }, { slug: 'ED1', type: 'ED', seq: 1, audio: 'https://a.animethemes.moe/x.ogg' }] : [{ slug: 'OP1', type: 'OP', seq: 1, audio: 'https://a.animethemes.moe/' + id + '.ogg' }]])); } },
     frtitles: { lookup: async (_c, list) => ({ titles: new Map(list.filter(m => m.id === 1).map(m => [m.id, 'Titre FR'])), added: true }) },
     translations: {},
     save: () => {},
@@ -172,6 +155,7 @@ test('catalogue : populaires + listes, thèmes, rang de popularité', async () =
   assert.deepStrictEqual(calls.cards, [42]);
   assert.strictEqual(st.animes, 4);
   assert.strictEqual(st.playable, 3, 'animé sans OP/ED pas jouable');
+  assert.deepStrictEqual(c.playable().find(a => a.id === 42).themes.map(t => t.slug), ['ED1'], 'thème sans audio écarté');
   assert.strictEqual(c.get(1).titles.fr, 'Titre FR');
   assert.strictEqual(c.get(1).popRank, 1);
   assert(c.get(42).popRank < c.get(2).popRank);
@@ -221,7 +205,7 @@ function fakeApi(cat) {
     ensureCatalogue: async () => ({ ok: true }),
     pick: async (s, players) => ({ ok: true, data: Q.pick(cat, players, s, null, 9) }),
     titles: async () => cat.map(a => ({ id: a.id, titles: a.titles })),
-    audio: async (id) => ({ ok: true, data: id % 7 === 0 ? null : { url: 'https://audio/' + id, source: 'itunes', length: 30, link: 'https://music.apple.com/x' } }),
+    audio: async (id) => ({ ok: true, data: id % 7 === 0 ? null : { url: 'https://a.animethemes.moe/' + id, source: 'animethemes', length: 90 } }),
     reveal: async (id, slug) => ({ id, titles: cat.find(a => a.id === id).titles, theme: { slug, type: 'OP', seq: 1, song: 'S' + id, artists: [] }, level: 'facile' }),
     gameActive: async () => {},
   };

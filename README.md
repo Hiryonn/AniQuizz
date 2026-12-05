@@ -1,4 +1,4 @@
-# AniQuizz
+﻿# AniQuizz
 
 Devine l'animé à son opening ou son ending, seul ou en salon avec tes amis Ednid, sur les animés que vous avez vus. Un logiciel de la boutique **Ednid Factory**.
 
@@ -22,12 +22,11 @@ Devine l'animé à son opening ou son ending, seul ou en salon avec tes amis Edn
 | Titres, affiches, popularité | API GraphQL d'AniList | usage non commercial, 90 requêtes / min |
 | Titres français | Wikidata (propriété P8729) | données libres (CC0) |
 | Openings et endings (morceau, artiste, OP/ED) | API d'AnimeThemes (`rs.animethemes.moe/graphql`) | usage non commercial, 90 requêtes / min |
-| Extraits (réglage par défaut) | API de recherche d'Apple (iTunes Search API) : extrait officiel de 30 s | ~20 requêtes / min, lien « Écouter sur Apple Music » à côté de l'extrait |
-| Extraits (autre réglage) | AnimeThemes : le générique lu en ligne | usage non commercial |
+| Extraits | AnimeThemes : le générique tel qu'il passe dans l'animé, lu en ligne (fichier audio sur a.animethemes.moe) | usage non commercial ; requêtes à l'API espacées de 0,8 s (limite : 90 / min) |
 
-Aucun fichier audio ou vidéo n'est téléchargé ni gardé : seulement les liens. Un morceau introuvable est sauté ; « Mauvais extrait ? » l'écarte des parties suivantes.
+Aucun fichier audio ou vidéo n'est téléchargé ni gardé : seulement les liens. Un générique sans fichier audio est sauté ; « Mauvais extrait ? » l'écarte des parties suivantes.
 
-Données sur le PC : `%APPDATA%\AniQuizz\data` (catalogue, liens des extraits trouvés, réglages, parties jouées).
+Données sur le PC : `%APPDATA%\AniQuizz\data` (catalogue, extraits signalés, réglages, parties jouées).
 
 ## Publier une version
 
