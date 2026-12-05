@@ -506,8 +506,8 @@ const Wardrobe = require('../src/wardrobe');
 
 test('garde-robe : tenue de base offerte, achats, coloris, notes', () => {
   const w = Wardrobe.normalize({});
-  assert.deepStrictEqual(w.owned, ['hibiki/standard/scene']);
-  assert.deepStrictEqual(w.equipped, { char: 'hibiki', outfit: 'standard', color: 'scene' });
+  assert.deepStrictEqual(w.owned, ['hibiki/standard/rouge']);
+  assert.deepStrictEqual(w.equipped, { char: 'hibiki', outfit: 'standard', color: 'rouge' });
   assert.strictEqual(w.points, 0);
   // notes : solo, salon gagné, Expédition, générique du jour
   assert.strictEqual(Wardrobe.gainForGame({ mode: 'solo', rounds: 15, correct: 10 }), 25);
@@ -518,34 +518,34 @@ test('garde-robe : tenue de base offerte, achats, coloris, notes', () => {
   assert.strictEqual(Wardrobe.gainForDaily(true, 6), 15);
   assert.strictEqual(Wardrobe.gainForDaily(false, 6), 5);
   // achats : pas assez de notes, puis coloris, puis tenue Street avant ses coloris
-  assert.match(Wardrobe.cannotBuy(w, 'hibiki/standard/nuit'), /manque 150 notes/);
+  assert.match(Wardrobe.cannotBuy(w, 'hibiki/standard/violet'), /manque 150 notes/);
   Wardrobe.add(w, 700);
   assert.strictEqual(w.earned, 700);
-  assert.deepStrictEqual(Wardrobe.buy(w, 'hibiki/standard/nuit'), { ok: true, price: 150 });
+  assert.deepStrictEqual(Wardrobe.buy(w, 'hibiki/standard/violet'), { ok: true, price: 150 });
   assert.strictEqual(w.points, 550);
-  assert.strictEqual(Wardrobe.buy(w, 'hibiki/standard/nuit').error, 'Déjà à toi.');
-  assert.match(Wardrobe.buy(w, 'hibiki/street/lagon').error, /d'abord la tenue Street/);
-  assert.deepStrictEqual(Wardrobe.buy(w, 'hibiki/street/braise'), { ok: true, price: 400 });
-  assert(Wardrobe.buy(w, 'hibiki/street/lagon').error.includes('manque 50'));
+  assert.strictEqual(Wardrobe.buy(w, 'hibiki/standard/violet').error, 'Déjà à toi.');
+  assert.match(Wardrobe.buy(w, 'hibiki/street/bleu-canard').error, /d'abord la tenue Street/);
+  assert.deepStrictEqual(Wardrobe.buy(w, 'hibiki/street/rouge'), { ok: true, price: 400 });
+  assert(Wardrobe.buy(w, 'hibiki/street/bleu-canard').error.includes('manque 50'));
   assert.strictEqual(w.points, 150);
-  assert(!Wardrobe.equip(w, 'hibiki/street/lagon')); // pas à toi
-  assert(Wardrobe.equip(w, 'hibiki/street/braise'));
-  assert.deepStrictEqual(w.equipped, { char: 'hibiki', outfit: 'street', color: 'braise' });
+  assert(!Wardrobe.equip(w, 'hibiki/street/bleu-canard')); // pas à toi
+  assert(Wardrobe.equip(w, 'hibiki/street/rouge'));
+  assert.deepStrictEqual(w.equipped, { char: 'hibiki', outfit: 'street', color: 'rouge' });
   // sauvegarde relue : articles inconnus retirés, tenue portée gardée
   const back = Wardrobe.normalize(JSON.parse(JSON.stringify({ ...w, owned: [...w.owned, 'hibiki/pirate/rouge'] })));
-  assert.deepStrictEqual(back.owned.sort(), ['hibiki/standard/nuit', 'hibiki/standard/scene', 'hibiki/street/braise']);
+  assert.deepStrictEqual(back.owned.sort(), ['hibiki/standard/rouge', 'hibiki/standard/violet', 'hibiki/street/rouge']);
   assert.deepStrictEqual(back.equipped, w.equipped);
   assert.deepStrictEqual(Wardrobe.normalize({ equipped: { char: 'hibiki', outfit: 'street', color: 'minuit' } }).equipped, Wardrobe.FIRST);
-  // coloris renommés en 1.3.0 : achats et tenue portée gardés
+  // coloris renommés (1.3.0, puis noms AMQ) : achats et tenue portée gardés
   const old = Wardrobe.normalize({ owned: ['hibiki/street/asphalte', 'hibiki/street/graffiti'], equipped: { char: 'hibiki', outfit: 'street', color: 'graffiti' } });
-  assert.deepStrictEqual(old.owned.sort(), ['hibiki/standard/scene', 'hibiki/street/bonbon', 'hibiki/street/braise']);
-  assert.deepStrictEqual(old.equipped, { char: 'hibiki', outfit: 'street', color: 'bonbon' });
+  assert.deepStrictEqual(old.owned.sort(), ['hibiki/standard/rouge', 'hibiki/street/rose', 'hibiki/street/rouge']);
+  assert.deepStrictEqual(old.equipped, { char: 'hibiki', outfit: 'street', color: 'rose' });
   // silhouette dessinée pour chaque article, et emplacement des illustrations
   for (const [o, x] of Object.entries(Wardrobe.CHARACTERS.hibiki.outfits)) for (const co of x.colors) {
     const svg = Wardrobe.svg(Wardrobe.key('hibiki', o, co.id));
     assert(svg.startsWith('<svg') && svg.includes(co.main), co.id);
   }
-  assert.deepStrictEqual(Wardrobe.imagePaths('hibiki/street/lagon'), ['assets/personnages/hibiki/street/lagon.png', 'assets/personnages/hibiki/street/lagon.webp']);
+  assert.deepStrictEqual(Wardrobe.imagePaths('hibiki/street/bleu-canard'), ['assets/personnages/hibiki/street/bleu-canard.png', 'assets/personnages/hibiki/street/bleu-canard.webp']);
   // succès de la garde-robe
   assert.deepStrictEqual(Succes.earned({ wardrobe: Wardrobe.normalize({}) }), []);
   assert.deepStrictEqual(Succes.earned({ wardrobe: w }), ['premier-achat']);

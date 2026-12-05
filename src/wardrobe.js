@@ -15,25 +15,25 @@
         standard: {
           name: 'Standard', price: 0, style: 'standard',
           colors: [
-            { id: 'scene', name: 'Rouge Scène', price: 0, hair: '#e8606c', main: '#d8434f', accent: '#f4f1f2', dark: '#2a2530' },
-            { id: 'nuit', name: 'Bleu Nuit', price: 150, hair: '#4f8fe8', main: '#2f5fa6', accent: '#e9f0fb', dark: '#1d2433' },
-            { id: 'menthe', name: 'Menthe Glacée', price: 150, hair: '#8fe3d6', main: '#3e9a8e', accent: '#f1fbf9', dark: '#1f2b2a' },
-            { id: 'sakura', name: 'Sakura', price: 150, hair: '#f6a8c8', main: '#e07aa6', accent: '#fff4f8', dark: '#3a2631' },
-            { id: 'neon', name: 'Violet Néon', price: 200, hair: '#9a5ce0', main: '#6f2fb0', accent: '#efe6fb', dark: '#22192f' },
-            { id: 'neige', name: 'Neige', price: 200, hair: '#eef1f5', main: '#a9b2c0', accent: '#ffffff', dark: '#3a3f48' },
-            { id: 'soleil', name: 'Soleil Levant', price: 250, hair: '#f2b544', main: '#c9672c', accent: '#fff6e3', dark: '#3a2818' },
-            { id: 'encre', name: 'Encre de Chine', price: 300, hair: '#3a3844', main: '#24222b', accent: '#c8c3d0', dark: '#121116' },
+            { id: 'rouge', name: 'Rouge', price: 0, hair: '#e8606c', main: '#d8434f', accent: '#f4f1f2', dark: '#2a2530' },
+            { id: 'violet', name: 'Violet', price: 150, hair: '#4f8fe8', main: '#2f5fa6', accent: '#e9f0fb', dark: '#1d2433' },
+            { id: 'bleu-canard', name: 'Bleu canard', price: 150, hair: '#8fe3d6', main: '#3e9a8e', accent: '#f1fbf9', dark: '#1f2b2a' },
+            { id: 'rose', name: 'Rose', price: 150, hair: '#f6a8c8', main: '#e07aa6', accent: '#fff4f8', dark: '#3a2631' },
+            { id: 'violine', name: 'Violine', price: 200, hair: '#9a5ce0', main: '#6f2fb0', accent: '#efe6fb', dark: '#22192f' },
+            { id: 'blanc-rouge', name: 'Blanc et rouge', price: 200, hair: '#eef1f5', main: '#a9b2c0', accent: '#ffffff', dark: '#3a3f48' },
+            { id: 'jaune', name: 'Jaune', price: 250, hair: '#f2b544', main: '#c9672c', accent: '#fff6e3', dark: '#3a2818' },
+            { id: 'noir-blanc', name: 'Noir et blanc', price: 300, hair: '#3a3844', main: '#24222b', accent: '#c8c3d0', dark: '#121116' },
           ],
         },
         street: {
           name: 'Street', price: 400, style: 'street',
           colors: [
-            { id: 'braise', name: 'Braise', price: 0, hair: '#e8606c', main: '#c94450', accent: '#f4f1f2', dark: '#1e1f26' },
-            { id: 'bonbon', name: 'Bonbon', price: 200, hair: '#f07ab8', main: '#e0559c', accent: '#fff4fa', dark: '#2b2230' },
-            { id: 'lagon', name: 'Lagon', price: 200, hair: '#5fd6d0', main: '#2aa9b8', accent: '#f5fdff', dark: '#18262a' },
-            { id: 'sable', name: 'Sable', price: 200, hair: '#d9b48a', main: '#c9b08a', accent: '#6b4e2e', dark: '#2e2619' },
-            { id: 'ocean', name: 'Océan', price: 250, hair: '#5b8fe0', main: '#3b7fcd', accent: '#e8f1fc', dark: '#17233a' },
-            { id: 'minuit', name: 'Minuit', price: 300, hair: '#5a4f7a', main: '#232634', accent: '#a58cf0', dark: '#0f1017' },
+            { id: 'rouge', name: 'Rouge', price: 0, hair: '#e8606c', main: '#c94450', accent: '#f4f1f2', dark: '#1e1f26' },
+            { id: 'rose', name: 'Rose', price: 200, hair: '#f07ab8', main: '#e0559c', accent: '#fff4fa', dark: '#2b2230' },
+            { id: 'bleu-canard', name: 'Bleu canard', price: 200, hair: '#5fd6d0', main: '#2aa9b8', accent: '#f5fdff', dark: '#18262a' },
+            { id: 'or', name: 'Or', price: 200, hair: '#d9b48a', main: '#c9b08a', accent: '#6b4e2e', dark: '#2e2619' },
+            { id: 'bleu', name: 'Bleu', price: 250, hair: '#5b8fe0', main: '#3b7fcd', accent: '#e8f1fc', dark: '#17233a' },
+            { id: 'violet', name: 'Violet', price: 300, hair: '#5a4f7a', main: '#232634', accent: '#a58cf0', dark: '#0f1017' },
           ],
         },
       },
@@ -41,8 +41,16 @@
   };
 
   const key = (c, o, k) => `${c}/${o}/${k}`;
-  // Coloris renommés (1.2.0 -> 1.3.0) : les achats restent valables
-  const RENAMED = { 'hibiki/street/asphalte': 'hibiki/street/braise', 'hibiki/street/graffiti': 'hibiki/street/bonbon', 'hibiki/street/cyan': 'hibiki/street/lagon' };
+  // Coloris renommés : les achats restent valables.
+  // 1.2.0 -> 1.3.0, puis noms des coloris d'AnimeMusicQuiz traduits en français.
+  const RENAMED = {
+    'hibiki/street/asphalte': 'hibiki/street/rouge', 'hibiki/street/graffiti': 'hibiki/street/rose', 'hibiki/street/cyan': 'hibiki/street/bleu-canard',
+    'hibiki/street/braise': 'hibiki/street/rouge', 'hibiki/street/bonbon': 'hibiki/street/rose', 'hibiki/street/lagon': 'hibiki/street/bleu-canard',
+    'hibiki/street/sable': 'hibiki/street/or', 'hibiki/street/ocean': 'hibiki/street/bleu', 'hibiki/street/minuit': 'hibiki/street/violet',
+    'hibiki/standard/scene': 'hibiki/standard/rouge', 'hibiki/standard/nuit': 'hibiki/standard/violet', 'hibiki/standard/menthe': 'hibiki/standard/bleu-canard',
+    'hibiki/standard/sakura': 'hibiki/standard/rose', 'hibiki/standard/neon': 'hibiki/standard/violine', 'hibiki/standard/neige': 'hibiki/standard/blanc-rouge',
+    'hibiki/standard/soleil': 'hibiki/standard/jaune', 'hibiki/standard/encre': 'hibiki/standard/noir-blanc',
+  };
   const migrate = k => RENAMED[k] || k;
   const split = k => { const [c, o, col] = String(k || '').split('/'); return { char: c, outfit: o, color: col }; };
 
