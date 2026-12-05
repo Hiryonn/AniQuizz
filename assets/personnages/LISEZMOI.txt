@@ -10,9 +10,9 @@ Une image par coloris, avec ce nom exact (PNG ou WEBP, fond transparent, environ
   hibiki/standard/neige.png    Hibiki, Standard, Neige
   hibiki/standard/soleil.png    Hibiki, Standard, Soleil Levant
   hibiki/standard/encre.png    Hibiki, Standard, Encre de Chine
-  hibiki/street/asphalte.png    Hibiki, Street, Asphalte
-  hibiki/street/graffiti.png    Hibiki, Street, Graffiti
-  hibiki/street/cyan.png    Hibiki, Street, Néon Cyan
+  hibiki/street/braise.png    Hibiki, Street, Braise
+  hibiki/street/bonbon.png    Hibiki, Street, Bonbon
+  hibiki/street/lagon.png    Hibiki, Street, Lagon
   hibiki/street/sable.png    Hibiki, Street, Sable
   hibiki/street/ocean.png    Hibiki, Street, Océan
   hibiki/street/minuit.png    Hibiki, Street, Minuit

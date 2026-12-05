@@ -28,9 +28,9 @@
         street: {
           name: 'Street', price: 400, style: 'street',
           colors: [
-            { id: 'asphalte', name: 'Asphalte', price: 0, hair: '#e8606c', main: '#3a3d4a', accent: '#e8606c', dark: '#1e1f26' },
-            { id: 'graffiti', name: 'Graffiti', price: 200, hair: '#f6a8c8', main: '#d9649c', accent: '#ffe066', dark: '#2b2230' },
-            { id: 'cyan', name: 'Néon Cyan', price: 200, hair: '#7fe0e8', main: '#2aa9b8', accent: '#f5fdff', dark: '#18262a' },
+            { id: 'braise', name: 'Braise', price: 0, hair: '#e8606c', main: '#c94450', accent: '#f4f1f2', dark: '#1e1f26' },
+            { id: 'bonbon', name: 'Bonbon', price: 200, hair: '#f07ab8', main: '#e0559c', accent: '#fff4fa', dark: '#2b2230' },
+            { id: 'lagon', name: 'Lagon', price: 200, hair: '#5fd6d0', main: '#2aa9b8', accent: '#f5fdff', dark: '#18262a' },
             { id: 'sable', name: 'Sable', price: 200, hair: '#d9b48a', main: '#c9b08a', accent: '#6b4e2e', dark: '#2e2619' },
             { id: 'ocean', name: 'Océan', price: 250, hair: '#5b8fe0', main: '#3b7fcd', accent: '#e8f1fc', dark: '#17233a' },
             { id: 'minuit', name: 'Minuit', price: 300, hair: '#5a4f7a', main: '#232634', accent: '#a58cf0', dark: '#0f1017' },
@@ -41,6 +41,9 @@
   };
 
   const key = (c, o, k) => `${c}/${o}/${k}`;
+  // Coloris renommés (1.2.0 -> 1.3.0) : les achats restent valables
+  const RENAMED = { 'hibiki/street/asphalte': 'hibiki/street/braise', 'hibiki/street/graffiti': 'hibiki/street/bonbon', 'hibiki/street/cyan': 'hibiki/street/lagon' };
+  const migrate = k => RENAMED[k] || k;
   const split = k => { const [c, o, col] = String(k || '').split('/'); return { char: c, outfit: o, color: col }; };
 
   function item(k) {
@@ -69,10 +72,10 @@
 
   function normalize(w) {
     const s = w && typeof w === 'object' ? w : {};
-    const owned = new Set((Array.isArray(s.owned) ? s.owned : []).filter(k => item(k)));
+    const owned = new Set((Array.isArray(s.owned) ? s.owned : []).map(migrate).filter(k => item(k)));
     for (const k of freeItems()) owned.add(k);
-    let eq = s.equipped && item(key(s.equipped.char, s.equipped.outfit, s.equipped.color)) && owned.has(key(s.equipped.char, s.equipped.outfit, s.equipped.color)) ? s.equipped : FIRST;
-    eq = { char: eq.char, outfit: eq.outfit, color: eq.color };
+    const ek = s.equipped ? migrate(key(s.equipped.char, s.equipped.outfit, s.equipped.color)) : '';
+    const eq = item(ek) && owned.has(ek) ? split(ek) : { ...FIRST };
     return {
       points: Math.max(0, Math.floor(+s.points || 0)),
       earned: Math.max(0, Math.floor(+s.earned || 0)),
