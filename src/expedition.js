@@ -9,11 +9,31 @@ const ROWS = 6;        // 5 rangées de salles puis le boss
 const LANES = 3;
 const BASE_DURATION = 15; // secondes d'extrait en combat
 
+// Les stats de base viennent de la tenue du personnage (src/wardrobe.js, « combat ») ;
+// le rôle choisi les modifie : hpMul sur la Constitution, dmg sur l'Attaque.
 const HEROES = {
-  barde: { name: 'Barde', icon: '🎸', hp: 100, dmg: 1, relics: [], desc: 'Équilibré : 100 PV, dégâts normaux.', unlock: 0, unlockText: '' },
-  duelliste: { name: 'Duelliste', icon: '🗡️', hp: 75, dmg: 1.25, relics: [], desc: 'Frappe fort (+25 % de dégâts) mais fragile : 75 PV.', unlock: 2, unlockText: 'Bats le boss du 1er étage' },
-  gardien: { name: 'Gardien', icon: '🛡️', hp: 130, dmg: 0.9, relics: ['bouclier'], desc: 'Robuste : 130 PV, commence avec le Bouclier, dégâts un peu plus faibles.', unlock: 3, unlockText: 'Atteins le 3e étage' },
+  barde: { name: 'Barde', icon: '🎸', hpMul: 1, dmg: 1, relics: [], desc: 'Équilibré : garde les stats de ta tenue.', unlock: 0, unlockText: '' },
+  duelliste: { name: 'Duelliste', icon: '🗡️', hpMul: 0.75, dmg: 1.25, relics: [], desc: 'Attaque +25 %, mais Constitution -25 %.', unlock: 2, unlockText: 'Bats le boss du 1er étage' },
+  gardien: { name: 'Gardien', icon: '🛡️', hpMul: 1.3, dmg: 0.9, relics: ['bouclier'], desc: 'Constitution +30 % et Bouclier au départ, Attaque -10 %.', unlock: 3, unlockText: 'Atteins le 3e étage' },
 };
+
+// Profil sans tenue (anciennes sauvegardes, tests) : les règles d'avant les stats
+const BASE_PROFILE = { key: '', name: '', con: 100, def: 0, atk: 25, rap: 0, pre: 0, forts: [], faibles: [], ultime: null };
+const STRONG = 1.3;     // bonne réponse sur un genre fort
+const WEAK = 1.3;       // erreur sur un genre faible
+const CRIT = 1.5;       // coup critique (Précision)
+const ULT_MAX = 100;
+const ULT_GAIN = { correct: 15, fast: 10, strong: 5, hurt: 10 }; // remplissage de la jauge d'ultime
+
+const profileOf = run => ({ ...BASE_PROFILE, ...((run && run.profile) || {}) });
+
+/** Stats réelles (tenue + rôle) : pour l'affichage avant de partir et en combat. */
+function heroStats(heroId, profile) {
+  const h = HEROES[heroId] || HEROES.barde;
+  const p = { ...BASE_PROFILE, ...(profile || {}) };
+  return { ...p, con: Math.round(p.con * h.hpMul), atk: Math.round(p.atk * h.dmg * 10) / 10 };
+}
+const hits = (list, genres) => (genres || []).filter(g => (list || []).includes(g));
 
 const RELICS = {
   metronome: { name: 'Métronome', icon: '⏱️', desc: '+5 s pour chaque extrait.', rare: false },
@@ -96,12 +116,15 @@ function unlockedHeroes(meta) {
   return Object.keys(HEROES).filter(id => (meta && meta.wins) || best >= HEROES[id].unlock);
 }
 
-function newRun(heroId, seed = Date.now()) {
+/** profile : profil de combat de la tenue portée (Wardrobe.profile), figé pour toute l'expédition. */
+function newRun(heroId, seed = Date.now(), profile = null) {
   const hero = HEROES[heroId] || HEROES.barde;
   const rand = xrng(seed);
+  const prof = { ...BASE_PROFILE, ...(profile || {}) };
+  const hp = Math.round(prof.con * hero.hpMul);
   const run = {
-    v: 1, seed, hero: HEROES[heroId] ? heroId : 'barde',
-    hp: hero.hp, maxHp: hero.hp, relics: hero.relics.slice(),
+    v: 2, seed, hero: HEROES[heroId] ? heroId : 'barde', profile: prof, ult: 0, guard: 0, boost: 0,
+    hp, maxHp: hp, relics: hero.relics.slice(),
     floor: 1, map: makeMap(1, rand), pos: null, visited: [],
     stats: { defeated: 0, elites: 0, bosses: 0, correct: 0, answered: 0, damage: 0 },
     score: 0, used: [], combat: null, reward: null, event: null,
@@ -198,14 +221,16 @@ function mystery(run, r) {
 
 /**
  * Résultat d'un extrait en combat.
- *   res : { ok, ms, level, type: 'OP'|'ED', joker }
- * Renvoie { dealt, taken, heal, killed, dead, crit, saved }.
+ *   res : { ok, ms, level, type: 'OP'|'ED', joker, genres: [genres AniList de l'animé] }
+ * Renvoie { dealt, taken, heal, killed, dead, crit, saved, strong, weak, dodged, guarded, boosted, ult }.
  */
 function resolveTurn(run, res) {
   const c = run.combat;
   if (!c || run.over) return null;
   const hero = HEROES[run.hero] || HEROES.barde;
-  const out = { dealt: 0, taken: 0, heal: 0, killed: false, dead: false, crit: false, saved: false, joker: false };
+  const p = profileOf(run);
+  const out = { dealt: 0, taken: 0, heal: 0, killed: false, dead: false, crit: false, saved: false, joker: false, strong: [], weak: [], dodged: false, guarded: false, boosted: false, ult: run.ult || 0 };
+  const charge = n => { if (p.ultime) run.ult = Math.min(ULT_MAX, (run.ult || 0) + n); };
   c.turns++;
   run.stats.answered++;
   if (res.joker && has(run, 'joker') && !c.jokerUsed) {
@@ -217,12 +242,17 @@ function resolveTurn(run, res) {
   if (res.ok) {
     const dur = duration(run) * 1000;
     const left = Math.max(0, Math.min(1, 1 - (res.ms || 0) / dur));
-    let d = 25 * ({ facile: 1, moyen: 1.3, difficile: 1.6 }[res.level] || 1.3) * (1 + 0.5 * left) * hero.dmg;
+    let d = p.atk * ({ facile: 1, moyen: 1.3, difficile: 1.6 }[res.level] || 1.3) * (1 + 0.5 * left) * hero.dmg;
+    out.strong = hits(p.forts, res.genres);
+    if (out.strong.length) d *= STRONG;
+    if (p.pre > 0 && roll(run) < p.pre / 100) { d *= CRIT; out.crit = true; }
     if (has(run, 'melomane')) d *= 1.25;
     if (has(run, 'echo') && res.type === 'ED') d *= 1.5;
     if (has(run, 'combo')) d *= 1 + 0.15 * c.streak;
     if (has(run, 'eclair') && (res.ms || 0) < 4000) { d *= 2; out.crit = true; }
+    if (run.boost) { d *= run.boost; run.boost = 0; out.boosted = true; }
     out.dealt = Math.max(1, Math.round(d));
+    charge(ULT_GAIN.correct + (left >= 0.5 ? ULT_GAIN.fast : 0) + (out.strong.length ? ULT_GAIN.strong : 0));
     c.streak++;
     c.enemy.hp = Math.max(0, c.enemy.hp - out.dealt);
     run.stats.correct++;
@@ -232,13 +262,39 @@ function resolveTurn(run, res) {
     if (c.enemy.hp <= 0) { out.killed = true; win(run); }
   } else {
     c.streak = 0;
-    if (has(run, 'seconde') && !c.secondUsed) { c.secondUsed = true; out.saved = true; return out; }
+    out.weak = hits(p.faibles, res.genres);
+    if (has(run, 'seconde') && !c.secondUsed) { c.secondUsed = true; out.saved = true; out.ult = run.ult || 0; return out; }
+    if (run.guard > 0) { run.guard--; out.guarded = true; out.ult = run.ult || 0; return out; }
+    if (p.rap > 0 && roll(run) < p.rap / 100) { out.dodged = true; out.ult = run.ult || 0; return out; }
     let t = c.enemy.atk;
+    if (out.weak.length) t *= WEAK;
     if (has(run, 'bouclier')) t *= 0.7;
+    if (p.def > 0) t *= 1 - Math.min(80, p.def) / 100;
     out.taken = Math.max(1, Math.round(t));
+    charge(ULT_GAIN.hurt);
     run.hp = Math.max(0, run.hp - out.taken);
     if (run.hp <= 0) { out.dead = true; run.over = true; run.won = false; run.combat = null; }
   }
+  out.ult = run.ult || 0;
+  return out;
+}
+
+/** Ultime prêt ? (jauge pleine, en combat) */
+function canUlt(run) {
+  const p = profileOf(run);
+  return !!(p.ultime && run.combat && !run.over && (run.ult || 0) >= ULT_MAX);
+}
+
+/** Déclencher l'ultime de la tenue. Renvoie { heal, guard, boost } ou null. */
+function useUlt(run) {
+  if (!canUlt(run)) return null;
+  const e = profileOf(run).ultime.effet || {};
+  const out = { heal: 0, guard: 0, boost: 0 };
+  if (e.soin) { const b = run.hp; run.hp = Math.min(run.maxHp, run.hp + Math.round(run.maxHp * e.soin)); out.heal = run.hp - b; }
+  if (e.garde) { run.guard = (run.guard || 0) + e.garde; out.guard = e.garde; }
+  if (e.degats) { run.boost = Math.max(run.boost || 0, e.degats); out.boost = e.degats; }
+  run.ult = 0;
+  run.stats.ults = (run.stats.ults || 0) + 1;
   return out;
 }
 
@@ -308,6 +364,7 @@ function useAnime(run, id) { if (!run.used.includes(id)) run.used.push(id); if (
 
 module.exports = {
   FLOORS, ROWS, LANES, BASE_DURATION, HEROES, RELICS, ENEMIES, ROOMS,
+  BASE_PROFILE, STRONG, WEAK, CRIT, ULT_MAX, ULT_GAIN, heroStats, profileOf,
   makeMap, nextRooms, roomAt, unlockedHeroes, newRun, makeEnemy, combatLevel, duration,
-  enter, relicChoices, resolveTurn, takeReward, closeEvent, nextFloor, progress, finish, useAnime, has,
+  enter, relicChoices, resolveTurn, canUlt, useUlt, takeReward, closeEvent, nextFloor, progress, finish, useAnime, has,
 };

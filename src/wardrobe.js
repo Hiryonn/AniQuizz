@@ -14,6 +14,13 @@
       outfits: {
         standard: {
           name: 'Standard', price: 0, style: 'standard',
+          // Expédition : mêmes stats pour tous les coloris de la tenue (voir COMBAT plus bas)
+          combat: {
+            con: 95, def: 8, atk: 23, rap: 5, pre: 8,
+            forts: ['Romance', 'Slice of Life', 'Music', 'Comedy'],
+            faibles: ['Horror', 'Thriller', 'Mecha', 'Psychological'],
+            ultime: { name: 'Ovation', icon: '👏', desc: 'Le public t\'acclame : soigne 20 % de tes PV max.', effet: { soin: 0.2 } },
+          },
           colors: [
             { id: 'rouge', name: 'Rouge', price: 0, hair: '#e8606c', main: '#d8434f', accent: '#f4f1f2', dark: '#2a2530' },
             { id: 'violet', name: 'Violet', price: 150, hair: '#4f8fe8', main: '#2f5fa6', accent: '#e9f0fb', dark: '#1d2433' },
@@ -27,6 +34,12 @@
         },
         street: {
           name: 'Street', price: 400, style: 'street',
+          combat: {
+            con: 90, def: 0, atk: 26, rap: 12, pre: 15,
+            forts: ['Action', 'Sports', 'Sci-Fi', 'Mecha'],
+            faibles: ['Psychological', 'Mystery', 'Music', 'Mahou Shoujo'],
+            ultime: { name: 'Freestyle', icon: '🎤', desc: 'Ta prochaine bonne réponse inflige des dégâts ×2,5.', effet: { degats: 2.5 } },
+          },
           colors: [
             { id: 'rouge', name: 'Rouge', price: 0, hair: '#e8606c', main: '#c94450', accent: '#f4f1f2', dark: '#1e1f26' },
             { id: 'rose', name: 'Rose', price: 200, hair: '#f07ab8', main: '#e0559c', accent: '#fff4fa', dark: '#2b2230' },
@@ -39,6 +52,32 @@
       },
     },
   };
+
+  /* ------------------------------- Expédition : stats ------------------------------- */
+  // Chaque tenue (pas chaque coloris) a son profil de combat, dans « combat » ci-dessus :
+  //   con : Constitution = PV max
+  //   def : Défense = % de dégâts en moins quand tu te trompes
+  //   atk : Attaque = dégâts d'une bonne réponse (avant bonus de difficulté et de vitesse)
+  //   rap : Rapidité = % de chances d'esquiver complètement une attaque
+  //   pre : Précision = % de chances de coup critique (dégâts ×1,5)
+  //   forts / faibles : genres AniList (liste dans GENRES). Bonne réponse sur un genre fort :
+  //     dégâts ×1,3 (« Super efficace »). Erreur sur un genre faible : dégâts subis ×1,3 (« Point faible »).
+  //   ultime : capacité spéciale, quand la jauge est pleine. effet (combinables) :
+  //     soin: 0.35 (part des PV max) · garde: 1 (erreurs suivantes sans dégâts) · degats: 2.5 (prochaine bonne réponse)
+  const STATS = {
+    con: { name: 'Constitution', hint: 'points de vie', max: 150, unit: ' PV' },
+    def: { name: 'Défense', hint: 'dégâts subis en moins', max: 30, unit: ' %' },
+    atk: { name: 'Attaque', hint: 'dégâts par bonne réponse', max: 35, unit: '' },
+    rap: { name: 'Rapidité', hint: "chance d'esquive", max: 30, unit: ' %' },
+    pre: { name: 'Précision', hint: 'chance de critique', max: 30, unit: ' %' },
+  };
+  const GENRES = {
+    Action: 'Action', Adventure: 'Aventure', Comedy: 'Comédie', Drama: 'Drame', Ecchi: 'Ecchi', Fantasy: 'Fantasy',
+    Horror: 'Horreur', 'Mahou Shoujo': 'Magical girl', Mecha: 'Mecha', Music: 'Musique', Mystery: 'Mystère',
+    Psychological: 'Psychologique', Romance: 'Romance', 'Sci-Fi': 'Science-fiction', 'Slice of Life': 'Tranche de vie',
+    Sports: 'Sport', Supernatural: 'Surnaturel', Thriller: 'Thriller',
+  };
+  const genreName = g => GENRES[g] || g;
 
   const key = (c, o, k) => `${c}/${o}/${k}`;
   // Coloris renommés : les achats restent valables.
@@ -131,6 +170,19 @@
 
   function add(w, n) { n = Math.max(0, Math.floor(n || 0)); w.points += n; w.earned += n; return n; }
 
+  // Profil de combat de la tenue d'un article (copie : l'Expédition le garde dans sa sauvegarde)
+  function profile(k) {
+    const it = item(migrate(k)) || item(key(FIRST.char, FIRST.outfit, FIRST.color));
+    const cb = it.of.combat || {};
+    return {
+      key: key(it.char, it.outfit, it.color),
+      name: `${it.ch.name} · ${it.of.name}`,
+      con: +cb.con || 100, def: +cb.def || 0, atk: +cb.atk || 25, rap: +cb.rap || 0, pre: +cb.pre || 0,
+      forts: (cb.forts || []).slice(), faibles: (cb.faibles || []).slice(),
+      ultime: cb.ultime ? JSON.parse(JSON.stringify(cb.ultime)) : null,
+    };
+  }
+
   // Chemins d'image possibles d'un article, relatifs à la racine de l'appli
   function imagePaths(k) {
     const it = item(k);
@@ -180,5 +232,5 @@
     </svg>`;
   }
 
-  module.exports = { CHARACTERS, FIRST, key, split, item, freeItems, normalize, cannotBuy, buy, equip, gainForGame, gainForDaily, add, imagePaths, svg };
+  module.exports = { CHARACTERS, FIRST, STATS, GENRES, genreName, key, split, item, freeItems, normalize, cannotBuy, buy, equip, gainForGame, gainForDaily, add, profile, imagePaths, svg };
 })();

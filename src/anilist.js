@@ -1,7 +1,7 @@
 // Fiches d'animés : API GraphQL publique d'AniList (gratuite pour un usage non commercial,
 // 90 requêtes par minute au plus, parfois 30 quand leur serveur est chargé).
 // https://docs.anilist.co/guide/terms-of-use
-// AniQuizz n'y prend que les titres, l'affiche et la popularité (repli de la difficulté
+// AniQuizz n'y prend que les titres, l'affiche, les genres (forces et faiblesses de l'Expédition) et la popularité (repli de la difficulté
 // quand il y a peu de joueurs AniRate). Aucune note AniList n'est affichée.
 'use strict';
 
@@ -64,7 +64,7 @@ async function gql(query, variables = {}, tries = 3) {
 }
 
 const CARD = `
-  id isAdult format popularity seasonYear synonyms
+  id isAdult format popularity seasonYear synonyms genres
   startDate { year }
   title { romaji english native }
   coverImage { large color }
@@ -103,6 +103,7 @@ function slim(m) {
     format: m.format || '',
     popularity: m.popularity || 0,
     adult: !!m.isAdult,
+    genres: Array.isArray(m.genres) ? m.genres.slice(0, 10) : [],
     rel: relations(m), // même licence : saisons, films, OAV…
   };
 }

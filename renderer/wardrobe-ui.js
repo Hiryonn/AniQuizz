@@ -12,6 +12,24 @@ function avatarArt(k, size = 200, data = W.data) {
 }
 window.avatarArt = avatarArt;
 
+// Fiche de combat d'une tenue (garde-robe, Expédition) : p = Wardrobe.profile() ou Exp.heroStats()
+function statsCard(p, { title = '', note = '' } = {}) {
+  const chips = (list, cls) => list.length ? list.map(g => `<span class="gchip ${cls}">${esc(Wardrobe.genreName(g))}</span>`).join('') : '<span class="muted small">—</span>';
+  const u = p.ultime;
+  return `<div class="stats-card">
+    ${title ? `<h3>${esc(title)}</h3>` : ''}
+    ${Object.entries(Wardrobe.STATS).map(([id, s]) => `<div class="stat" title="${esc(s.name)} : ${esc(s.hint)}">
+      <span>${esc(s.name)} <span class="muted small">${esc(s.hint)}</span></span>
+      <div class="sbar"><i style="width:${Math.min(100, (p[id] / s.max) * 100)}%"></i></div>
+      <b>${p[id]}${s.unit}</b></div>`).join('')}
+    <div class="genres"><span class="glabel">💥 Forces</span>${chips(p.forts, 'good')}</div>
+    <div class="genres"><span class="glabel">⚠️ Faiblesses</span>${chips(p.faibles, 'bad')}</div>
+    ${u ? `<div class="ult-desc"><span class="big">${u.icon}</span><div><b>Ultime : ${esc(u.name)}</b><div class="muted small">${esc(u.desc)}</div></div></div>` : ''}
+    ${note ? `<div class="muted small" style="margin-top:6px">${esc(note)}</div>` : ''}
+  </div>`;
+}
+window.statsCard = statsCard;
+
 // Personnage équipé (pour l'accueil et l'Expédition)
 async function equippedArt(size) {
   if (!W.data) W.data = await api.wardrobeGet();
@@ -61,6 +79,7 @@ function renderWardrobe() {
             : `<button class="btn primary" id="buy" ${why ? 'disabled' : ''}>Acheter · 🎵 ${it.price}</button>`}
         </div>
         ${!owned && why ? `<div class="muted small">${esc(why)}</div>` : ''}
+        ${statsCard(Wardrobe.profile(k), { title: `Expédition · tenue ${of.name}`, note: 'Mêmes stats pour tous les coloris de cette tenue. Bonne réponse sur un genre fort : dégâts ×1,3 ; erreur sur un genre faible : dégâts subis ×1,3.' })}
       </div>
       <div class="card wr-shop">
         ${Object.keys(Wardrobe.CHARACTERS).length > 1 ? `<div class="wr-chars">${Object.entries(Wardrobe.CHARACTERS).map(([c, x]) => `<button class="chip ${c === W.char ? 'on' : ''}" data-char="${c}">${esc(x.name)} <span class="muted">${count(c)}/${total(c)}</span></button>`).join('')}</div>` : `<div class="muted small" style="margin-bottom:10px">${esc(ch.desc)} · ${count(W.char)} / ${total(W.char)} possédés</div>`}

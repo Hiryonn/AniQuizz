@@ -1,4 +1,4 @@
-/* global api, Quiz, Exp, Clip, bindGuess, S, $, esc, view, toast, mainTitle, setPresence, refreshState, renderHome */
+/* global api, Quiz, Exp, Wardrobe, Clip, bindGuess, S, $, esc, view, toast, mainTitle, setPresence, refreshState, renderHome */
 // « Expédition » : écrans (règles : src/expedition.js).
 'use strict';
 
@@ -27,6 +27,9 @@ async function openExpedition() {
   X.seen = await api.seenIds();
   X.avatar = await window.equippedArt(34).catch(() => '');
   X.avatarBig = await window.equippedArt(120).catch(() => '');
+  const wr = await api.wardrobeGet().catch(() => null);
+  const eq = (wr && wr.equipped) || Wardrobe.FIRST;
+  X.profile = Wardrobe.profile(Wardrobe.key(eq.char, eq.outfit, eq.color));
   setPresence({ details: 'Expédition', state: X.run ? `Étage ${X.run.floor} sur ${Exp.FLOORS}` : 'Prépare son équipe' });
   xRender();
 }
@@ -68,6 +71,10 @@ function xHub() {
           <button class="btn ghost" id="back">Accueil</button>
         </div>
       </div>
+      <div>
+      <div class="card" style="margin-bottom:16px">
+        ${window.statsCard(Exp.heroStats(X.hero, X.profile), { title: `${X.profile.name} · ${Exp.HEROES[X.hero].name}`, note: 'Stats de ta tenue, modifiées par le rôle choisi. Elles restent les mêmes pendant toute l\'expédition.' })}
+      </div>
       <div class="card">
         <h2>Tes records</h2>
         <div class="facts" style="grid-template-columns:repeat(2,1fr)">
@@ -78,13 +85,14 @@ function xHub() {
         </div>
         <div class="note">Salles : ⚔️ combat · 💀 élite (plus dur, atout rare) · 🔥 repos (soins) · 🎁 trésor (atout) · ❓ mystère · 👑 boss. Les génériques viennent surtout des animés que tu as vus.</div>
       </div>
+      </div>
     </div>
   </div>`;
   view.querySelectorAll('.hero-card:not(.locked)').forEach(b => { b.onclick = () => { X.hero = b.dataset.id; xHub(); }; });
   $('#back').onclick = xLeave;
   $('#toWr').onclick = () => { S.onLeave = null; window.openWardrobe(); };
   $('#go').onclick = async () => {
-    X.run = Exp.newRun(X.hero, Date.now());
+    X.run = Exp.newRun(X.hero, Date.now(), X.profile);
     await xSave();
     setPresence({ details: 'Expédition', state: `Étage 1 sur ${Exp.FLOORS}` });
     xRender();
@@ -95,9 +103,14 @@ function xHub() {
 function xBar() {
   const r = X.run;
   const h = Exp.HEROES[r.hero];
+  const p = Exp.heroStats(r.hero, Exp.profileOf(r));
+  const tip = Object.entries(Wardrobe.STATS).map(([id, s]) => `${s.name} ${p[id]}${s.unit}`).join(' · ');
+  const g = (list, cls) => list.map(x => `<span class="gchip ${cls}">${esc(Wardrobe.genreName(x))}</span>`).join('');
   return `<div class="exp-bar">
     <span class="exp-avatar">${X.avatar || ''}</span><span class="big">${h.icon}</span>
-    <div class="hpwrap"><div class="muted small">${esc(h.name)} · ${r.hp} / ${r.maxHp} PV</div><div class="hp"><i style="width:${(r.hp / r.maxHp) * 100}%"></i></div></div>
+    <div class="hpwrap" title="${esc(tip)}"><div class="muted small">${esc(p.name ? p.name + ' · ' : '')}${esc(h.name)} · ${r.hp} / ${r.maxHp} PV${r.guard ? ` · 🛡️ garde ×${r.guard}` : ''}${r.boost ? ` · ${esc((p.ultime && p.ultime.icon) || '✨')} prochaine frappe ×${String(r.boost).replace('.', ',')}` : ''}</div><div class="hp"><i style="width:${(r.hp / r.maxHp) * 100}%"></i></div>
+      ${p.ultime ? `<div class="ultbar ${(r.ult || 0) >= Exp.ULT_MAX ? 'full' : ''}" title="Ultime : ${esc(p.ultime.name)} : ${esc(p.ultime.desc)}"><i style="width:${Math.min(100, ((r.ult || 0) / Exp.ULT_MAX) * 100)}%"></i><span>${p.ultime.icon} ${esc(p.ultime.name)} ${Math.round(((r.ult || 0) / Exp.ULT_MAX) * 100)} %</span></div>` : ''}</div>
+    ${p.forts.length || p.faibles.length ? `<div class="bar-genres"><div>💥 ${g(p.forts, 'good')}</div><div>⚠️ ${g(p.faibles, 'bad')}</div></div>` : ''}
     <div class="relics">${r.relics.map(id => `<span class="relic" title="${esc(Exp.RELICS[id].name)} : ${esc(Exp.RELICS[id].desc)}">${Exp.RELICS[id].icon}</span>`).join('') || '<span class="muted small">Aucun atout</span>'}</div>
     <span class="grow"></span>
     <span class="tag">Étage ${r.floor} / ${Exp.FLOORS}</span>
@@ -218,6 +231,7 @@ function xCombat() {
       <div style="display:flex;gap:8px">
         <button class="btn ghost" id="skip">Je ne sais pas</button>
         ${Exp.has(r, 'joker') && !c.jokerUsed ? '<button class="btn" id="joker">🃏 Joker</button>' : ''}
+        ${xUltButton()}
       </div>`;
   } else if (t.phase === 'result') {
     const o = t.outcome;
@@ -227,9 +241,10 @@ function xCombat() {
       <div>
         <div class="verdict ${t.ok ? 'ok' : 'ko'}">${o.joker ? '🃏 Joker : extrait passé' : t.ok ? `${o.crit ? '⚡ Critique ! ' : ''}-${o.dealt} PV à l'ennemi` : o.saved ? '🍀 Seconde chance : aucun dégât' : `Raté : tu perds ${o.taken} PV`}</div>
         ${o.heal ? `<div class="muted">🦇 +${o.heal} PV</div>` : ''}
+        ${xEffects(o)}
         <h2>${esc(mainTitle(t.info.titles))}</h2>
         <div class="song">${esc(Quiz.themeLabel(th))} · <b>« ${esc(th.song || '')} »</b>${(th.artists || []).length ? ` — ${esc(th.artists.map(a => a.name).join(', '))}` : ''}</div>
-        <div class="pills"><span class="pill ${t.level}">${Quiz.LEVEL_NAMES[t.level] || ''}</span>${franchisePill(t.info)}${t.text ? `<span class="pill">Ta réponse : ${esc(t.text)}</span>` : ''}</div>
+        <div class="pills"><span class="pill ${t.level}">${Quiz.LEVEL_NAMES[t.level] || ''}</span>${(t.info.genres || []).map(x => `<span class="pill gpill ${o.strong.includes(x) ? 'good' : o.weak.includes(x) ? 'bad' : ''}">${esc(Wardrobe.genreName(x))}</span>`).join('')}${franchisePill(t.info)}${t.text ? `<span class="pill">Ta réponse : ${esc(t.text)}</span>` : ''}</div>
       </div></div>
       <button class="btn primary" id="cont">${o.killed || o.dead || !X.run.combat ? 'Continuer' : 'Extrait suivant'}</button>`;
   }
@@ -251,6 +266,43 @@ function xCombat() {
   if (!t) xNextTurn();
   else if (t.phase === 'play') xBindPlay();
   else if (t.phase === 'result') $('#cont').onclick = xAfterTurn;
+}
+
+// Forces, faiblesses, esquive, ultime… : ce qui a joué sur ce tour
+function xEffects(o) {
+  const p = Exp.profileOf(X.run || {});
+  const tags = [];
+  if (o.strong && o.strong.length) tags.push(`<span class="fx good">💥 Super efficace ! (${esc(o.strong.map(Wardrobe.genreName).join(', '))})</span>`);
+  if (o.boosted) tags.push(`<span class="fx ult">${esc((p.ultime && p.ultime.icon) || '✨')} ${esc((p.ultime && p.ultime.name) || 'Ultime')} !</span>`);
+  if (o.dodged) tags.push('<span class="fx good">💨 Esquive ! Aucun dégât</span>');
+  if (o.guarded) tags.push(`<span class="fx good">🛡️ ${esc((p.ultime && p.ultime.name) || 'Garde')} : aucun dégât</span>`);
+  if (o.weak && o.weak.length && !o.dodged && !o.guarded && !o.saved) tags.push(`<span class="fx bad">⚠️ Point faible ! (${esc(o.weak.map(Wardrobe.genreName).join(', '))})</span>`);
+  return tags.length ? `<div class="fxs">${tags.join('')}</div>` : '';
+}
+
+function xUltButton() {
+  const p = Exp.profileOf(X.run);
+  if (!p.ultime) return '';
+  const pct = Math.round(((X.run.ult || 0) / Exp.ULT_MAX) * 100);
+  const ok = Exp.canUlt(X.run);
+  return `<button class="btn ult-btn ${ok ? 'ready' : ''}" id="ult" ${ok ? '' : 'disabled'} title="${esc(p.ultime.desc)}">${p.ultime.icon} ${esc(p.ultime.name)}${ok ? '' : ` · ${pct} %`}</button>`;
+}
+
+// Ultime pendant l'extrait : on met à jour le bandeau sans relancer l'extrait
+async function xUseUlt() {
+  const p = Exp.profileOf(X.run);
+  const r = Exp.useUlt(X.run);
+  if (!r) return;
+  const bits = [];
+  if (r.heal) bits.push(`+${r.heal} PV`);
+  if (r.guard) bits.push(r.guard > 1 ? `tes ${r.guard} prochaines erreurs ne coûtent rien` : 'ta prochaine erreur ne coûte rien');
+  if (r.boost) bits.push(`prochaine bonne réponse ×${String(r.boost).replace('.', ',')}`);
+  toast(`${p.ultime.icon} ${p.ultime.name} : ${bits.join(', ')}`, 3200);
+  const bar = view.querySelector('.exp-bar');
+  if (bar) bar.outerHTML = xBar();
+  const b = $('#ult');
+  if (b) b.outerHTML = xUltButton();
+  await xSave();
 }
 
 async function xNextTurn() {
@@ -287,6 +339,8 @@ function xBindPlay() {
   $('#skip').onclick = () => xAnswer(null);
   const j = $('#joker');
   if (j) j.onclick = () => xAnswer(null, true);
+  const u = $('#ult');
+  if (u) u.onclick = () => xUseUlt();
   setTimeout(() => { const i = $('#answer'); if (i) i.focus(); }, 30);
   Clip.play(t.start, dur + 0.5);
   clearInterval(X.tick);
@@ -312,7 +366,7 @@ async function xAnswer(text, joker = false) {
   const ms = Date.now() - t.startedAt;
   t.text = text || '';
   t.ok = !!text && Quiz.isCorrect(text, { titles: t.info.titles, accept: t.info.accept });
-  t.outcome = Exp.resolveTurn(X.run, { ok: t.ok, ms, level: t.level, type: (t.info.theme || {}).type, joker });
+  t.outcome = Exp.resolveTurn(X.run, { ok: t.ok, ms, level: t.level, type: (t.info.theme || {}).type, joker, genres: t.info.genres || [] });
   if (!t.ok) t.ok = false;
   if (t.outcome.dead || (X.run.over && X.run.won)) Clip.stop();
   await xSave();

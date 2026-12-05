@@ -138,7 +138,7 @@ test('animés vus : AniRate (Terminé, En cours), AniWatch, liste en ligne', () 
 /* ---------------------------------- Catalogue ---------------------------------- */
 test('catalogue : populaires + listes, thèmes, rang de popularité', async () => {
   const calls = { popular: 0, cards: [], themes: [] };
-  const mk = (id, pop) => ({ id, titles: { fr: '', romaji: 'A' + id, english: '', synonyms: [] }, popularity: pop, rel: [] });
+  const mk = (id, pop) => ({ id, titles: { fr: '', romaji: 'A' + id, english: '', synonyms: [] }, popularity: pop, rel: [], genres: ['Action'] });
   const deps = {
     anilist: {
       popular: async () => { calls.popular++; return [mk(1, 900), mk(2, 500), mk(3, 100)]; },
@@ -164,6 +164,12 @@ test('catalogue : populaires + listes, thèmes, rang de popularité', async () =
   await c.ensure([2]);
   assert.strictEqual(calls.popular, 1);
   assert.deepStrictEqual(calls.themes, []);
+  // fiche d'une ancienne version, sans genres : redemandée une fois
+  delete c.get(2).genres;
+  calls.cards = [];
+  await c.ensure([]);
+  assert.deepStrictEqual(calls.cards, [2]);
+  assert.deepStrictEqual(c.get(2).genres, ['Action']);
 });
 
 test('code de salon : 6 caractères lisibles', () => {
@@ -498,6 +504,61 @@ test('expédition : boss vaincu, étage suivant', () => {
   assert(e2.hp > Exp.makeEnemy(1, 'combat', 0.1).hp, 'ennemis plus solides en montant');
   assert.strictEqual(Exp.combatLevel(1, 'combat', 0.1), 'facile');
   assert.strictEqual(Exp.combatLevel(3, 'boss', 0.9), 'difficile');
+});
+
+test('expédition : stats de tenue, forces, faiblesses, esquive, critique, ultimes', () => {
+  const W = require('../src/wardrobe');
+  const std = W.profile('hibiki/standard/rouge');
+  const str = W.profile('hibiki/street/rose');
+  // même tenue, autre coloris : mêmes stats ; autre tenue : autres stats
+  assert.deepStrictEqual({ ...W.profile('hibiki/standard/jaune'), key: '' }, { ...std, key: '' });
+  assert.notStrictEqual(std.con, str.con);
+  assert.notStrictEqual(std.ultime.name, str.ultime.name);
+  for (const p of [std, str]) for (const g of [...p.forts, ...p.faibles]) assert(W.GENRES[g], 'genre AniList connu : ' + g);
+  // héros + tenue
+  assert.strictEqual(Exp.newRun('gardien', 1, std).maxHp, Math.round(std.con * 1.3));
+  assert.strictEqual(Exp.heroStats('duelliste', str).atk, Math.round(str.atk * 1.25 * 10) / 10);
+  // genre fort : ×1,3 ; sans précision ni rapidité pour un calcul exact
+  const flat = { ...std, pre: 0, rap: 0, def: 20 };
+  const a = Exp.newRun('barde', 5, flat); Exp.enter(a, 0, 0);
+  const plain = Exp.resolveTurn(a, { ok: true, ms: 15000, level: 'facile', type: 'OP', genres: ['Action'] });
+  assert.strictEqual(plain.dealt, flat.atk);
+  const strong = Exp.resolveTurn(a, { ok: true, ms: 15000, level: 'facile', type: 'OP', genres: ['Romance', 'Action'] });
+  assert.strictEqual(strong.dealt, Math.round(flat.atk * Exp.STRONG));
+  assert.deepStrictEqual(strong.strong, ['Romance']);
+  // défense et point faible
+  const atk = a.combat.enemy.atk;
+  assert.strictEqual(Exp.resolveTurn(a, { ok: false, genres: ['Comedy'] }).taken, Math.round(atk * 0.8));
+  const weak = Exp.resolveTurn(a, { ok: false, genres: ['Horror'] });
+  assert(weak.weak.length && weak.taken === Math.round(atk * Exp.WEAK * 0.8));
+  // esquive et critique : tirages reproductibles
+  const dodgy = Exp.newRun('barde', 8, { ...str, rap: 100, pre: 100 }); Exp.enter(dodgy, 0, 0);
+  const d1 = Exp.resolveTurn(dodgy, { ok: false, genres: [] });
+  assert(d1.dodged && d1.taken === 0);
+  assert(Exp.resolveTurn(dodgy, { ok: true, ms: 15000, level: 'facile', genres: [] }).crit);
+  // jauge d'ultime : se remplit, déclenchement unique
+  const o = Exp.newRun('barde', 3, std); Exp.enter(o, 0, 0);
+  assert(!Exp.canUlt(o) && Exp.useUlt(o) === null);
+  o.ult = Exp.ULT_MAX; o.hp = 10;
+  assert.strictEqual(Exp.useUlt(o).heal, Math.round(o.maxHp * std.ultime.effet.soin));
+  assert.strictEqual(o.ult, 0);
+  // effet « garde » (pour une prochaine tenue)
+  const u = Exp.newRun('barde', 3, { ...std, ultime: { name: 'Test', icon: '', desc: '', effet: { garde: 1 } } }); Exp.enter(u, 0, 0);
+  u.ult = Exp.ULT_MAX;
+  assert(Exp.useUlt(u).guard === 1 && u.guard === 1);
+  const g = Exp.resolveTurn(u, { ok: false, genres: [] });
+  assert(g.guarded && g.taken === 0 && u.guard === 0);
+  const before = u.ult;
+  Exp.resolveTurn(u, { ok: true, ms: 0, level: 'facile', genres: [] });
+  assert(u.ult >= before + Exp.ULT_GAIN.correct + Exp.ULT_GAIN.fast);
+  const s = Exp.newRun('barde', 3, { ...str, pre: 0 }); Exp.enter(s, 0, 0);
+  s.ult = Exp.ULT_MAX;
+  assert.strictEqual(Exp.useUlt(s).boost, 2.5);
+  const boosted = Exp.resolveTurn(s, { ok: true, ms: 15000, level: 'facile', genres: [] });
+  assert(boosted.boosted && boosted.dealt === Math.round(str.atk * 2.5) && !s.boost);
+  // ancienne sauvegarde sans profil : règles d'avant
+  const old = Exp.newRun('barde', 7); delete old.profile; Exp.enter(old, 0, 1);
+  assert.strictEqual(Exp.resolveTurn(old, { ok: true, ms: 15000, level: 'facile', type: 'OP' }).dealt, 25);
 });
 
 /* ----------------------------------- Succès ----------------------------------- */

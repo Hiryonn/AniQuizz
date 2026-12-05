@@ -68,15 +68,16 @@ class Catalogue {
         for (const m of await anilist.cards(missing)) this.merge(m);
         changed = true;
       }
-      // 2 bis. relations (saisons, films, OAV d'une même licence) des fiches gardées avant la 1.1.0
-      const norel = this.list.filter(a => !Array.isArray(a.rel)).map(a => a.id);
+      // 2 bis. fiches gardées par une ancienne version : relations (1.1.0, saisons, films, OAV
+      // d'une même licence) et genres (forces et faiblesses de l'Expédition)
+      const norel = this.list.filter(a => !Array.isArray(a.rel) || !Array.isArray(a.genres)).map(a => a.id);
       if (norel.length) {
-        onProgress({ step: 'Saisons, films et OAV de chaque licence', done: 0, total: norel.length });
+        onProgress({ step: 'Genres, saisons, films et OAV de chaque animé', done: 0, total: norel.length });
         const got = await anilist.cards(norel);
         for (const m of got) this.merge(m);
         // fiche disparue d'AniList : pas de relations
         const seen = new Set(got.map(m => m.id));
-        for (const id of norel) if (!seen.has(id) && this.data.animes[id]) this.data.animes[id].rel = [];
+        for (const id of norel) if (!seen.has(id) && this.data.animes[id]) Object.assign(this.data.animes[id], { rel: this.data.animes[id].rel || [], genres: this.data.animes[id].genres || [] });
         changed = true;
       }
       // 3. openings / endings

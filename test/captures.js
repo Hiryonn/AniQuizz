@@ -24,6 +24,14 @@ fs.mkdirSync(OUT, { recursive: true });
 // Succès : écrits dans un dossier de test, pas dans celui du vrai launcher
 process.env.EDNID_GAME_ID = 'aniquizz';
 process.env.EDNID_DATA_DIR = path.join(OUT, 'donnees-launcher');
+// Données de l'appli : une copie dans le dossier de sortie (le catalogue déjà construit sert,
+// mais parties, notes et achats des captures ne touchent pas aux vraies données)
+{
+  const real = path.join(app.getPath('userData'), 'data');
+  const copy = path.join(OUT, 'userdata');
+  if (!fs.existsSync(path.join(copy, 'data')) && fs.existsSync(real)) fs.cpSync(real, path.join(copy, 'data'), { recursive: true });
+  app.setPath('userData', copy);
+}
 const launcherSucces = () => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(process.env.EDNID_DATA_DIR, 'succes.json'), 'utf8')).unlocked); } catch { return []; } };
 const wins = [];
 app.on('browser-window-created', (_e, w) => {
@@ -127,6 +135,8 @@ app.whenReady().then(async () => {
     console.log('partage :', JSON.stringify(await js(host, 'Daily.shareText(D.data.result)')));
 
     // Expédition
+    // expédition en cours dans la copie des données : on repart de zéro
+    await js(host, 'api.expGet().then(d => api.expSave({ run: null, meta: (d && d.meta) || {} }))');
     await js(host, 'Clip.reset(); openExpedition()');
     await until(host, '!!document.querySelector("#go") || !!document.querySelector(".exp-bar")', 20000);
     await shot(host, '14-expedition-heros');
@@ -139,14 +149,26 @@ app.whenReady().then(async () => {
     await sleep(1200);
     console.log('audio expédition (début prévu', await js(host, 'X.turn.start'), 's) :', await audioState());
     await shot(host, '16-expedition-combat');
+    // jauge d'ultime pleine : bouton prêt, puis déclenché
+    await js(host, `(() => { X.run.ult = Exp.ULT_MAX; document.querySelector('.exp-bar').outerHTML = xBar(); document.querySelector('#ult').outerHTML = xUltButton(); document.querySelector('#ult').onclick = () => xUseUlt(); return true; })()`);
+    await shot(host, '16b-expedition-ultime-pret');
+    await js(host, 'document.querySelector("#ult").click()');
+    await sleep(300);
+    await shot(host, '16c-expedition-ultime');
+    console.log('ultime :', JSON.stringify(await js(host, '({ profil: X.run.profile.name, ultime: X.run.profile.ultime && X.run.profile.ultime.name, jauge: X.run.ult, boost: X.run.boost, hp: X.run.hp, genres: X.turn.info.genres })')));
     await js(host, 'xAnswer(mainTitle(X.turn.info.titles))');
     await sleep(500);
     await shot(host, '17-expedition-coup');
+    console.log('coup :', JSON.stringify(await js(host, 'X.turn.outcome')));
     // on termine le combat
     for (let k = 0; k < 12 && await js(host, '!!(X.run && X.run.combat)'); k++) {
       await js(host, 'document.querySelector("#cont") && document.querySelector("#cont").click()');
       await until(host, '(X.turn && X.turn.phase === "play") || !(X.run && X.run.combat)', 90000);
-      if (await js(host, '!!(X.turn && X.turn.phase === "play")')) await js(host, 'xAnswer(mainTitle(X.turn.info.titles))');
+      if (await js(host, '!!(X.turn && X.turn.phase === "play")')) {
+        // une erreur, pour voir les dégâts subis (et le point faible si le genre en est un)
+        await js(host, k === 0 ? 'xAnswer("zzz")' : 'xAnswer(mainTitle(X.turn.info.titles))');
+        if (k === 0) { await sleep(500); await shot(host, '17b-expedition-rate'); console.log('raté :', JSON.stringify(await js(host, '({ o: X.turn.outcome, genres: X.turn.info.genres })'))); }
+      }
       await sleep(300);
     }
     await js(host, 'document.querySelector("#cont") && document.querySelector("#cont").click()');
@@ -162,9 +184,9 @@ app.whenReady().then(async () => {
     await js(host, 'openWardrobe()');
     await until(host, '!!document.querySelector(".wr-stage")', 10000);
     await shot(host, '20-garde-robe');
-    await js(host, 'document.querySelector(\'.wr-color[data-outfit="street"][data-color="graffiti"]\').click()');
+    await js(host, 'document.querySelector(\'.wr-color[data-outfit="street"][data-color="rose"]\').click()');
     await shot(host, '21-garde-robe-apercu');
-    const cheap = await js(host, `(async () => { const w = await api.wardrobeGet(); const k = ['hibiki/standard/nuit', 'hibiki/street/asphalte'].find(k => !w.owned.includes(k)); return k ? { k, r: await api.wardrobeBuy(k).then(r => r.ok || r.error) } : 'déjà tout'; })()`);
+    const cheap = await js(host, `(async () => { const w = await api.wardrobeGet(); const k = ['hibiki/standard/violet', 'hibiki/street/rouge'].find(k => !w.owned.includes(k)); return k ? { k, r: await api.wardrobeBuy(k).then(r => r.ok || r.error) } : 'déjà tout'; })()`);
     console.log('achat :', JSON.stringify(cheap));
     await js(host, 'openWardrobe()');
     await sleep(600);
