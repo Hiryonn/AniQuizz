@@ -1,7 +1,7 @@
 {
   "name": "aniquizz",
   "productName": "AniQuizz",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Devine l'animÃ© Ã  son opening ou son ending, seul ou en salon avec tes amis, sur les animÃ©s que vous avez vus.",
   "main": "main.js",
   "author": "Ednid Factory",
