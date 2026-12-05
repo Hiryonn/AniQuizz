@@ -295,7 +295,7 @@ function attachGame(game) {
   if (S.game) S.game.leave();
   S.game = game;
   game.on('change', () => onGameChange());
-  game.on('dict', items => addToDict(items.map(([id, fr, romaji, english, ...synonyms]) => ({ id, titles: { fr, romaji, english, synonyms } }))));
+  game.on('dict', items => addToDict(items.map(([id, label, ...all]) => ({ id, label, all }))));
   game.on('prepare', round => prepareAudio(round));
   game.on('go', round => goAudio(round));
   game.on('end', standings => {
@@ -482,7 +482,7 @@ function bindAnswer() {
   let list = [], sel = -1;
   const draw = () => {
     box.classList.toggle('hidden', !list.length);
-    box.innerHTML = list.map((d, i) => `<button data-i="${i}" class="${i === sel ? 'on' : ''}">${esc(d.label)}</button>`).join('');
+    box.innerHTML = list.map((d, i) => `<button data-i="${i}" class="${i === sel ? 'on' : ''}">${esc(d.label)}${d.title && Quiz.norm(d.title) !== Quiz.norm(d.label) ? ` <span class="dim small">${esc(d.title)}</span>` : ''}</button>`).join('');
     box.querySelectorAll('button').forEach(b => { b.onmousedown = e => { e.preventDefault(); submit(list[+b.dataset.i].label); }; });
   };
   const submit = text => {
@@ -503,6 +503,12 @@ function bindAnswer() {
   input.onblur = () => setTimeout(() => { list = []; draw(); }, 100);
   $('#skip').onclick = () => S.game.skip();
   setTimeout(() => input.focus(), 30);
+}
+
+// « Licence : L'Attaque des Titans » quand le générique vient d'une autre saison, d'un film…
+function franchisePill(info) {
+  const f = info && info.franchise;
+  return f && Quiz.norm(f) !== Quiz.norm(mainTitle(info.titles)) ? `<span class="pill">Licence : ${esc(f)}</span>` : '';
 }
 
 function revealHtml(rv, round) {
@@ -527,6 +533,7 @@ function revealHtml(rv, round) {
         <div class="song">${esc(Quiz.themeLabel(t))} · <b>« ${esc(t.song || '')} »</b>${artists ? ` — ${esc(artists)}` : ''}</div>
         <div class="pills">
           <span class="pill ${lvl}">${Quiz.LEVEL_NAMES[lvl]}</span>
+          ${franchisePill(info)}
           <span class="pill">${esc(seenTxt)}</span>
           ${info.year ? `<span class="pill">${info.year}</span>` : ''}
           ${S.mode === 'salon' ? `<span class="pill">${seenBy ? `Vu par ${seenBy} joueur${seenBy > 1 ? 's' : ''} du salon` : 'Découverte : vu par personne ici'}</span>` : ''}

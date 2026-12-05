@@ -63,7 +63,7 @@ function bindGuess(input, box, onSubmit) {
   let list = [], sel = -1;
   const draw = () => {
     box.classList.toggle('hidden', !list.length);
-    box.innerHTML = list.map((d, i) => `<button data-i="${i}" class="${i === sel ? 'on' : ''}">${esc(d.label)}</button>`).join('');
+    box.innerHTML = list.map((d, i) => `<button data-i="${i}" class="${i === sel ? 'on' : ''}">${esc(d.label)}${d.title && Quiz.norm(d.title) !== Quiz.norm(d.label) ? ` <span class="dim small">${esc(d.title)}</span>` : ''}</button>`).join('');
     box.querySelectorAll('button').forEach(b => { b.onmousedown = e => { e.preventDefault(); submit(list[+b.dataset.i].label); }; });
   };
   const submit = text => {
@@ -250,7 +250,7 @@ async function guess(text) {
   const r = d.result;
   if (Daily.isDone(r)) return;
   Clip.stop();
-  const ok = text ? Quiz.isCorrect(text, { titles: (d.info || {}).titles }) : false;
+  const ok = text ? Quiz.isCorrect(text, { titles: (d.info || {}).titles, accept: (d.info || {}).accept }) : false;
   r.guesses.push(text ? { text, ok } : { skip: true });
   r.won = r.guesses.some(g => g.ok);
   const st = await api.dailySave(r);

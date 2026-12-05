@@ -63,7 +63,8 @@ const FORMATS = { TV: 'Série TV', TV_SHORT: 'Série courte', MOVIE: 'Film', ONA
 // Indices débloqués après chaque essai raté ou passé
 function hints(info, misses) {
   const t = (info && info.theme) || {};
-  const title = (info && info.titles && (info.titles.fr || info.titles.romaji || info.titles.english)) || '';
+  // initiale du nom de la licence (toute la licence est une bonne réponse)
+  const title = (info && (info.franchise || (info.titles && (info.titles.fr || info.titles.romaji || info.titles.english)))) || '';
   const all = [
     { label: 'Année', value: info && info.year ? String(info.year) : 'inconnue' },
     { label: 'Format', value: FORMATS[info && info.format] || 'inconnu' },

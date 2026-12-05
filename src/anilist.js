@@ -68,7 +68,24 @@ const CARD = `
   startDate { year }
   title { romaji english native }
   coverImage { large color }
+  relations { edges { relationType node { id type title { romaji english } } } }
 `;
+
+// Relations qui restent dans la même licence (saisons, parties, films, OAV, récaps, versions
+// alternatives). SPIN_OFF, CHARACTER, OTHER, ADAPTATION… relient des œuvres différentes : ignorées.
+// PARENT est ambigu (inverse de SIDE_STORY mais aussi de SPIN_OFF) : tri dans quiz.franchises().
+const SAME_FRANCHISE = new Set(['SEQUEL', 'PREQUEL', 'PARENT', 'SIDE_STORY', 'SUMMARY', 'ALTERNATIVE', 'COMPILATION', 'CONTAINS']);
+
+function relations(m) {
+  const out = [];
+  for (const e of (m.relations && m.relations.edges) || []) {
+    const n = e && e.node;
+    if (!n || n.type !== 'ANIME' || !SAME_FRANCHISE.has(e.relationType)) continue;
+    const t = n.title || {};
+    out.push({ id: n.id, type: e.relationType, titles: [t.romaji, t.english].filter(Boolean) });
+  }
+  return out;
+}
 
 // Ce qu'on garde dans le catalogue
 function slim(m) {
@@ -86,6 +103,7 @@ function slim(m) {
     format: m.format || '',
     popularity: m.popularity || 0,
     adult: !!m.isAdult,
+    rel: relations(m), // même licence : saisons, films, OAV…
   };
 }
 
@@ -111,4 +129,4 @@ async function popular(pages = 12, onPage) {
   return out;
 }
 
-module.exports = { setFetch, gql, cards, popular, slim };
+module.exports = { setFetch, gql, cards, popular, slim, SAME_FRANCHISE };

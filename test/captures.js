@@ -71,6 +71,10 @@ app.whenReady().then(async () => {
     await until(host, 'S.st.catalogue.playable > 0 && (!S.st.catalogue.state.step || S.st.catalogue.state.step === "Prêt")', 300000, 2000);
     await js(host, 'refreshState().then(() => renderHome())');
     console.log(JSON.stringify(await js(host, 'S.st.catalogue')), JSON.stringify(await js(host, 'S.st.seen')), JSON.stringify(await js(host, 'S.st.community')));
+    // licences du catalogue réel
+    console.log('licences :', JSON.stringify(await js(host, `api.titles().then(l => ({ entrees: l.length, groupes: Object.fromEntries(['Shingeki', 'Monogatari', 'Fate/', 'Toaru', 'Gintama', 'Kimetsu', 'Naruto'].map(q => [q, l.filter(e => (e.all || []).some(t => t.includes(q))).map(e => e.label + ' (' + e.all.length + ' titres)')])) }))`)));
+    console.log('AoT saison 3 partie 2 :', JSON.stringify(await js(host, `api.reveal(104578, 'OP1').then(i => i && ({ licence: i.franchise, titres: i.accept.length, saison1: Quiz.isCorrect("L'Attaque des Titans", i), romaji: Quiz.isCorrect('Shingeki no Kyojin', i), autre: Quiz.isCorrect('Naruto', i) }))`)));
+    console.log('suggestions « shingeki » :', JSON.stringify(await js(host, `Quiz.suggest(S.dict, 'shingeki', 7).map(d => d.label)`)));
     await shot(host, '1-accueil');
     await js(host, 'openSettings()');
     await shot(host, '2-reglages');
@@ -80,7 +84,7 @@ app.whenReady().then(async () => {
     // Partie solo, 2 manches
     await js(host, "S.draft.rounds = 5; S.draft.duration = 10; startSolo({ ...S.draft, rounds: 2, duration: 10 })");
     await until(host, 'S.game && S.game.state.phase === "round"', 90000);
-    await js(host, `(() => { const i = document.querySelector('#answer'); i.value = 'one p'; i.dispatchEvent(new Event('input')); return true; })()`);
+    await js(host, `(() => { const i = document.querySelector('#answer'); i.value = 'shingeki'; i.dispatchEvent(new Event('input')); return true; })()`);
     await shot(host, '4-manche-solo');
     const audioState = () => js(host, 'JSON.stringify({ src: player.currentSrc, ready: player.readyState, t: Math.round(player.currentTime * 10) / 10, paused: player.paused, err: player.error && player.error.code })');
     console.log('audio solo :', await audioState());

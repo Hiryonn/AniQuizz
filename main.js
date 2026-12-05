@@ -127,8 +127,11 @@ function revealInfo(animeId, slug) {
   const t = catalogue.theme(animeId, slug) || {};
   const ease = Q.songEase(a, t, community);
   const viewers = community.total ? (community.viewers[animeId] || 0) : null;
+  const f = catalogue.franchise(animeId);
   return {
     id: a.id, titles: a.titles, cover: a.cover, color: a.color, year: a.year, format: a.format,
+    // toute la licence est une bonne réponse (autres saisons, films, OAV…)
+    franchise: f && f.size > 1 ? f.label : '', accept: f ? f.titles : [],
     theme: { slug: t.slug, type: t.type, seq: t.seq, song: t.song, artists: t.artists || [] },
     ease, level: Q.level(ease),
     seenPct: viewers == null ? null : Math.round((viewers / community.total) * 100),
@@ -314,8 +317,9 @@ app.whenReady().then(async () => {
     anilist, themes, frtitles, translations: store.translations,
     save: (key = 'catalogue') => { if (key === 'catalogue') store.catalogue = catalogue.data; save(key); },
   });
+  catalogue.group();
   registerIpc();
-  ednid = ednidLink.bindElectron({ ipcMain, getWindow: () => win, nativeImage });
+  ednid =ednidLink.bindElectron({ ipcMain, getWindow: () => win, nativeImage });
   ipcMain.handle('room:take-join', () => ednidLink.joinSecret(process.argv));
   createWindow();
   win.webContents.once('did-finish-load', async () => {

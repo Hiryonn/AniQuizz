@@ -260,7 +260,8 @@ class Game {
       const titles = await this.api.titles();
       this.lastDict = [];
       for (let i = 0; i < titles.length; i += 200) {
-        const items = titles.slice(i, i + 200).map(a => [a.id, a.titles.fr, a.titles.romaji, a.titles.english, ...(a.titles.synonyms || [])]);
+        // [id, titre affiché, ...titres acceptés] : une entrée par licence
+        const items = titles.slice(i, i + 200).map(a => (a.all ? [a.id, a.label, ...a.all] : [a.id, a.titles.fr || a.titles.english || a.titles.romaji, a.titles.fr, a.titles.romaji, a.titles.english, ...(a.titles.synonyms || [])].filter(Boolean)));
         this.lastDict.push(...items);
         this.room.send('dict', { items });
       }
@@ -309,7 +310,7 @@ class Game {
       if (this.stopped) break;
       // correction
       const info = await this.api.reveal(c.animeId, c.slug);
-      const anime = { titles: info.titles };
+      const anime = { titles: info.titles, accept: info.accept }; // toute la licence est juste
       const results = {};
       for (const p of s.players) {
         if (!scores[p.key]) scores[p.key] = { points: 0, correct: 0, time: 0 };

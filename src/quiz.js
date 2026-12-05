@@ -22,14 +22,15 @@ function base(s) {
     .replace(/\s*\b\d+(?:st|nd|rd|th|e|ème)\s+(?:season|saison)\b/ig, ' ')
     .replace(/\s*[-–:]?\s*\b(?:part|partie)\s*\d+\b/ig, ' ')
     .replace(/\s*[-–:]?\s*\bthe final season\b/ig, ' ')
-    .replace(/\s+(?:II|III|IV|V|VI|2|3|4|5|6)$/i, ' ');
+    .replace(/\s+(?:I|II|III|IV|V|VI|1|2|3|4|5|6)$/i, ' ');
   return norm(t);
 }
 
-// Toutes les façons acceptées d'écrire un animé : titres (français, romaji, anglais, autres)
+// Toutes les façons acceptées d'écrire un animé : ses titres (français, romaji, anglais, autres)
+// et ceux de toute sa licence (anime.accept : autres saisons, films, OAV…)
 function titlesOf(anime) {
   const t = (anime && anime.titles) || {};
-  return [t.fr, t.romaji, t.english, ...(t.synonyms || [])].filter(Boolean);
+  return [t.fr, t.romaji, t.english, ...(t.synonyms || []), ...((anime && anime.accept) || [])].filter(Boolean);
 }
 
 function isCorrect(answer, anime) {
@@ -40,27 +41,113 @@ function isCorrect(answer, anime) {
     if (norm(t) === a) return true;
     const tb = base(t);
     if (tb && tb.length >= 3 && tb === ab) return true;
+    // « Demon Slayer » pour « Demon Slayer: Kimetsu no Yaiba », « Fate/stay night » pour « …: Unlimited Blade Works »
+    const head = String(t).split(/\s*[:：]\s+|\s+[-–]\s+/)[0];
+    if (head !== t) { const h = norm(head), hb = base(head); if ((h.length >= 5 && h === a) || (hb.length >= 5 && hb === ab)) return true; }
   }
   return false;
 }
 
+/* ----------------------------------- Licences -----------------------------------
+ * Une licence = toutes les saisons, parties, films, OAV, spéciaux d'une même œuvre, reliés par
+ * les relations AniList (anime.rel : [{ id, type, titles }]). Toute réponse donnant un titre de
+ * la licence est juste. PARENT est l'inverse de SIDE_STORY mais aussi de SPIN_OFF (Railgun ->
+ * Index) : on ne le suit que si le parent nous liste comme histoire annexe, ou, parent inconnu,
+ * si l'on est un film, un OAV ou un spécial.
+ */
+const SIDE_FORMATS = new Set(['OVA', 'SPECIAL', 'MOVIE', 'MUSIC']);
+const SAME_FRANCHISE = new Set(['SEQUEL', 'PREQUEL', 'PARENT', 'SIDE_STORY', 'SUMMARY', 'ALTERNATIVE', 'COMPILATION', 'CONTAINS']);
+
+// Titre d'affichage d'une licence : « L'Attaque des Titans, saison 3 » -> « L'Attaque des Titans »
+function seriesTitle(s) {
+  const t = String(s || '')
+    .replace(/\s*[,:–-]?\s*\(?\b(?:season|saison|cour)\s*\d+\)?/ig, '')
+    .replace(/\s*[,:–-]?\s*\b\d+(?:st|nd|rd|th|e|ème)\s+(?:season|saison)\b/ig, '')
+    .replace(/\s*[,:–-]?\s*\b(?:part|partie)\s*\d+\b/ig, '')
+    .replace(/\s*[,:–-]?\s*\bthe final season\b/ig, '')
+    .replace(/\s+(?:II|III|IV|2|3|4|5|6)$/, '')
+    .replace(/[\s,:–-]+$/, '')
+    .trim();
+  return t || String(s || '');
+}
+
+// Nom de la licence : le titre de l'entrée la plus suivie, raccourci quand c'est possible
+// (« Dragon Ball Z » -> « Dragon Ball », « JoJo's Bizarre Adventure: Stardust Crusaders » ->
+// « JoJo's Bizarre Adventure »)
+const headOf = s => String(s || '').split(/\s*[:：]\s+|\s+[-–]\s+/)[0].trim();
+function franchiseLabel(main, members) {
+  const shown = m => { const t = m.titles || {}; return seriesTitle(t.fr || t.english || t.romaji); };
+  const mainT = shown(main);
+  const mn = norm(mainT);
+  // 1. un autre titre de la licence qui commence le titre principal
+  const prefixes = members.map(shown).filter(t => { const n = norm(t); return n.length >= 4 && n !== mn && mn.startsWith(n); });
+  if (prefixes.length) return prefixes.sort((a, b) => a.length - b.length)[0];
+  // 2. la partie avant « : » partagée par la moitié des entrées
+  const h = headOf(mainT);
+  if (h !== mainT && norm(h).length >= 4 && members.length > 1) {
+    const share = members.filter(m => { const t = m.titles || {}; return [t.fr, t.english, t.romaji].some(x => x && norm(headOf(seriesTitle(x))) === norm(h)); }).length;
+    if (share * 2 >= members.length) return h;
+  }
+  return mainT;
+}
+
+function franchises(animes) {
+  const byId = new Map(animes.map(a => [a.id, a]));
+  const up = new Map();
+  const find = x => { let r = x; while (up.has(r) && up.get(r) !== r) r = up.get(r); let y = x; while (up.has(y) && up.get(y) !== r) { const n = up.get(y); up.set(y, r); y = n; } return r; };
+  const join = (x, y) => { const a = find(x), b = find(y); if (a !== b) up.set(Math.max(a, b), Math.min(a, b)); };
+  for (const a of animes) up.set(a.id, find(a.id));
+  const keep = (a, r) => {
+    if (!SAME_FRANCHISE.has(r.type)) return false; // spin-off, personnage commun… : autre licence
+    if (r.type !== 'PARENT') return true;
+    // le parent nous liste comme histoire annexe : même licence ; sinon (spin-off, ou parent
+    // qui ne nous liste pas) : seulement si l'on est un film, un OAV ou un spécial
+    const p = byId.get(r.id);
+    if (p && p.rel && p.rel.some(x => x.id === a.id && x.type !== 'PARENT')) return true;
+    return SIDE_FORMATS.has(a.format);
+  };
+  for (const a of animes) for (const r of a.rel || []) if (keep(a, r)) { if (!up.has(r.id)) up.set(r.id, r.id); join(a.id, r.id); }
+
+  const groups = new Map(); // racine -> { members, extra }
+  const g = k => { if (!groups.has(k)) groups.set(k, { members: [], extra: new Set() }); return groups.get(k); };
+  for (const a of animes) g(find(a.id)).members.push(a);
+  for (const a of animes) for (const r of a.rel || []) if (keep(a, r) && !byId.has(r.id)) for (const t of r.titles || []) g(find(r.id)).extra.add(t);
+
+  const out = new Map(); // id -> { key, label, titles }
+  for (const [key, grp] of groups) {
+    if (!grp.members.length) continue;
+    const main = grp.members.slice().sort((x, y) => (y.popularity || 0) - (x.popularity || 0))[0];
+    const label = franchiseLabel(main, grp.members);
+    const titles = [...new Set([label, ...grp.members.flatMap(m => titlesOf({ titles: m.titles })), ...grp.extra])].filter(Boolean);
+    const f = { key, label, titles, size: grp.members.length };
+    for (const m of grp.members) out.set(m.id, f);
+  }
+  return out;
+}
+
 /* --------------------------------- Autocomplétion --------------------------------- */
-// dict : [{ id, label, n }] ; on cherche dans chaque titre (début de mot d'abord)
+// dict : [{ id, label, title, n }] ; on cherche dans chaque titre (début de mot d'abord).
+// animes : [{ id, titles }] (un animé) ou [{ id, label, all: [titres] }] (une licence :
+// une seule suggestion, son titre principal, quel que soit le titre tapé).
+// Autres noms : seulement ceux écrits en alphabet latin simple (pas « Phần 2 »…).
+const latinOnly = s => /^[\x20-\x7E\u00C0-\u00FF\u2019\u00D7\u2605\u2606\u266A\u00B0\u2022]+$/.test(s);
 function buildDict(animes) {
   const out = [];
   const seen = new Set();
   for (const a of animes) {
-    const ti = (a && a.titles) || {};
-    // autres noms : seulement ceux écrits en alphabet latin simple (pas « Phần 2 »…)
-    const syn = (ti.synonyms || []).filter(s => /^[\x20-\x7E\u00C0-\u00FF\u2019\u00D7\u2605\u2606\u266A]+$/.test(s));
-    for (const t of [ti.fr, ti.romaji, ti.english, ...syn].filter(Boolean)) {
+    if (!a) continue;
+    const ti = a.titles || {};
+    const list = a.all
+      ? [a.label, ...a.all.filter(latinOnly)]
+      : [ti.fr, ti.romaji, ti.english, ...(ti.synonyms || []).filter(latinOnly)];
+    for (const t of list.filter(Boolean)) {
       const k = norm(t);
-      if (!k || seen.has(k)) continue;
-      seen.add(k);
-      out.push({ id: a.id, label: t, n: k, w: ' ' + String(t).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '') });
+      if (!k || seen.has(a.id + ':' + k)) continue;
+      seen.add(a.id + ':' + k);
+      out.push({ id: a.id, label: a.label || t, title: t, n: k, w: ' ' + String(t).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '') });
     }
   }
-  return out.sort((x, y) => x.label.length - y.label.length);
+  return out.sort((x, y) => x.title.length - y.title.length);
 }
 
 function suggest(dict, text, max = 8) {
@@ -74,10 +161,19 @@ function suggest(dict, text, max = 8) {
     else if (words.length && words.every(w => d.w.includes(' ' + w) || d.w.includes(w))) s = words.every(w => d.w.includes(' ' + w)) ? 2 : 1;
     else if (d.n.includes(q)) s = 1;
     if (s >= 0) scored.push([s, d]);
-    if (scored.length > 400) break;
+    if (scored.length > 1500) break;
   }
-  scored.sort((a, b) => b[0] - a[0] || a[1].label.length - b[1].label.length);
-  return scored.slice(0, max).map(x => x[1]);
+  scored.sort((a, b) => b[0] - a[0] || a[1].title.length - b[1].title.length);
+  // une suggestion par licence (et par titre affiché)
+  const ids = new Set(), labels = new Set(), out = [];
+  for (const [, d] of scored) {
+    const lk = norm(d.label);
+    if (ids.has(d.id) || labels.has(lk)) continue;
+    ids.add(d.id); labels.add(lk);
+    out.push(d);
+    if (out.length >= max) break;
+  }
+  return out;
 }
 
 /* ---------------------------------- Difficulté ----------------------------------
@@ -165,12 +261,13 @@ function pick(catalogue, players, s, community, seed = Date.now()) {
 
   const discovery = perPlayer.length ? Math.max(0, Math.min(1, +s.discovery || 0)) : 1;
   const out = [];
-  const usedAnime = new Set();
+  const usedAnime = new Set(); // licences déjà tirées : pas deux saisons de la même œuvre
+  const fkey = id => { const a = byId.get(id); return (a && a.fid) || id; };
   const take = (list, from) => {
     while (list.length) {
       const x = list.shift();
-      if (usedAnime.has(x.animeId)) continue;
-      usedAnime.add(x.animeId);
+      if (usedAnime.has(fkey(x.animeId))) continue;
+      usedAnime.add(fkey(x.animeId));
       out.push({ ...x, from });
       return true;
     }
@@ -219,7 +316,7 @@ function themeLabel(t) {
 }
 
 module.exports = {
-  norm, base, titlesOf, isCorrect, buildDict, suggest,
+  norm, base, titlesOf, isCorrect, buildDict, suggest, franchises, seriesTitle,
   animeEase, songEase, level, LEVELS, LEVEL_NAMES, MIN_COMMUNITY,
   rng, shuffle, pick, points, standings, themeLabel,
 };

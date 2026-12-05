@@ -226,7 +226,7 @@ function xCombat() {
         ${o.heal ? `<div class="muted">🦇 +${o.heal} PV</div>` : ''}
         <h2>${esc(mainTitle(t.info.titles))}</h2>
         <div class="song">${esc(Quiz.themeLabel(th))} · <b>« ${esc(th.song || '')} »</b>${(th.artists || []).length ? ` — ${esc(th.artists.map(a => a.name).join(', '))}` : ''}</div>
-        <div class="pills"><span class="pill ${t.level}">${Quiz.LEVEL_NAMES[t.level] || ''}</span>${t.text ? `<span class="pill">Ta réponse : ${esc(t.text)}</span>` : ''}</div>
+        <div class="pills"><span class="pill ${t.level}">${Quiz.LEVEL_NAMES[t.level] || ''}</span>${franchisePill(t.info)}${t.text ? `<span class="pill">Ta réponse : ${esc(t.text)}</span>` : ''}</div>
       </div></div>
       <button class="btn primary" id="cont">${o.killed || o.dead || !X.run.combat ? 'Continuer' : 'Extrait suivant'}</button>`;
   }
@@ -308,7 +308,7 @@ async function xAnswer(text, joker = false) {
   t.phase = 'result';
   const ms = Date.now() - t.startedAt;
   t.text = text || '';
-  t.ok = !!text && Quiz.isCorrect(text, { titles: t.info.titles });
+  t.ok = !!text && Quiz.isCorrect(text, { titles: t.info.titles, accept: t.info.accept });
   t.outcome = Exp.resolveTurn(X.run, { ok: t.ok, ms, level: t.level, type: (t.info.theme || {}).type, joker });
   if (!t.ok) t.ok = false;
   if (t.outcome.dead || (X.run.over && X.run.won)) Clip.stop();

@@ -3,6 +3,8 @@
 // openings / endings (AnimeThemes). Mis à jour en arrière-plan, une fois par semaine.
 'use strict';
 
+const Q = require('./quiz');
+
 const WEEK = 7 * 86400 * 1000;
 const THEMES_TTL = 14 * 86400 * 1000;
 
@@ -33,6 +35,17 @@ class Catalogue {
   rank() {
     const all = this.list.slice().sort((a, b) => (b.popularity || 0) - (a.popularity || 0));
     all.forEach((a, i) => { a.popRank = all.length > 1 ? 1 - i / (all.length - 1) : 1; });
+    this.group();
+  }
+
+  // Licences : toutes les saisons, films, OAV d'une œuvre (quiz.franchises) ; a.fid = la licence
+  group() {
+    this.fr = Q.franchises(this.list);
+    for (const a of this.list) { const f = this.fr.get(a.id); a.fid = f ? f.key : a.id; }
+  }
+  franchise(id) {
+    if (!this.fr) this.group();
+    return this.fr.get(+id) || null;
   }
 
   /** Complète le catalogue. ids : animés à avoir absolument (listes des joueurs). */
@@ -53,6 +66,17 @@ class Catalogue {
       if (missing.length) {
         onProgress({ step: 'Animés de vos listes', done: 0, total: missing.length });
         for (const m of await anilist.cards(missing)) this.merge(m);
+        changed = true;
+      }
+      // 2 bis. relations (saisons, films, OAV d'une même licence) des fiches gardées avant la 1.1.0
+      const norel = this.list.filter(a => !Array.isArray(a.rel)).map(a => a.id);
+      if (norel.length) {
+        onProgress({ step: 'Saisons, films et OAV de chaque licence', done: 0, total: norel.length });
+        const got = await anilist.cards(norel);
+        for (const m of got) this.merge(m);
+        // fiche disparue d'AniList : pas de relations
+        const seen = new Set(got.map(m => m.id));
+        for (const id of norel) if (!seen.has(id) && this.data.animes[id]) this.data.animes[id].rel = [];
         changed = true;
       }
       // 3. openings / endings
@@ -106,9 +130,17 @@ class Catalogue {
     return { animes: this.list.length, playable: playable.length, songs: playable.reduce((n, a) => n + a.themes.length, 0), updatedAt: this.data.popularAt };
   }
 
-  // Ce que la page reçoit pour l'autocomplétion : titres seulement
+  // Ce que la page reçoit pour l'autocomplétion : une entrée par licence jouable,
+  // son titre principal et tous les titres qui la désignent
   titles() {
-    return this.playable().map(a => ({ id: a.id, titles: a.titles }));
+    if (!this.fr) this.group();
+    const out = new Map();
+    for (const a of this.playable()) {
+      const f = this.fr.get(a.id);
+      if (!f) { out.set('a' + a.id, { id: a.id, titles: a.titles }); continue; }
+      if (!out.has(f.key)) out.set(f.key, { id: f.key, label: f.label, all: f.titles });
+    }
+    return [...out.values()];
   }
 
   theme(animeId, slug) {

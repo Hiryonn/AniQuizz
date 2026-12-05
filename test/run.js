@@ -138,7 +138,7 @@ test('animés vus : AniRate (Terminé, En cours), AniWatch, liste en ligne', () 
 /* ---------------------------------- Catalogue ---------------------------------- */
 test('catalogue : populaires + listes, thèmes, rang de popularité', async () => {
   const calls = { popular: 0, cards: [], themes: [] };
-  const mk = (id, pop) => ({ id, titles: { fr: '', romaji: 'A' + id, english: '', synonyms: [] }, popularity: pop });
+  const mk = (id, pop) => ({ id, titles: { fr: '', romaji: 'A' + id, english: '', synonyms: [] }, popularity: pop, rel: [] });
   const deps = {
     anilist: {
       popular: async () => { calls.popular++; return [mk(1, 900), mk(2, 500), mk(3, 100)]; },
@@ -266,6 +266,101 @@ test('partie solo : passer, aucune réponse, chrono', async () => {
   assert.strictEqual(st[0].points, 0);
   assert.strictEqual(g.state.history.length, 2);
   assert(Date.now() - t0 < 30000);
+});
+
+/* ------------------------------------ Licences ------------------------------------ */
+// Relations telles qu'AniList les donne (extraits réels, simplifiés)
+const R = (id, type, ...titles) => ({ id, type, titles });
+const A = (id, format, popularity, titles, rel) => ({ id, format, popularity, titles: { fr: '', synonyms: [], ...titles }, rel });
+const licences = [
+  // L'Attaque des Titans : saisons, parties, OAV
+  A(16498, 'TV', 900, { fr: "L'Attaque des Titans", romaji: 'Shingeki no Kyojin', english: 'Attack on Titan' }, [R(20958, 'SEQUEL', 'Shingeki no Kyojin Season 2'), R(18397, 'SIDE_STORY', 'Shingeki no Kyojin OVA')]),
+  A(20958, 'TV', 700, { romaji: 'Shingeki no Kyojin Season 2', english: 'Attack on Titan Season 2' }, [R(16498, 'PREQUEL'), R(99147, 'SEQUEL', 'Shingeki no Kyojin Season 3')]),
+  A(99147, 'TV', 650, { romaji: 'Shingeki no Kyojin Season 3', english: 'Attack on Titan Season 3' }, [R(20958, 'PREQUEL'), R(104578, 'SEQUEL')]),
+  A(104578, 'TV', 640, { romaji: 'Shingeki no Kyojin Season 3 Part 2', english: 'Attack on Titan Season 3 Part 2' }, [R(99147, 'PREQUEL'), R(110277, 'SEQUEL', 'Shingeki no Kyojin: The Final Season')]),
+  A(18397, 'OVA', 100, { romaji: 'Shingeki no Kyojin OVA', english: 'Attack on Titan OVA' }, [R(16498, 'PARENT')]),
+  // Monogatari : suites et préquelle en films
+  A(5081, 'TV', 500, { romaji: 'Bakemonogatari' }, [R(11597, 'SEQUEL', 'Nisemonogatari'), R(9790, 'PREQUEL', 'Kizumonogatari')]),
+  A(11597, 'TV', 300, { romaji: 'Nisemonogatari' }, [R(5081, 'PREQUEL'), R(14741, 'SEQUEL', 'Monogatari Series: Second Season')]),
+  A(9790, 'MOVIE', 200, { romaji: 'Kizumonogatari I: Tekketsu-hen' }, [R(5081, 'SEQUEL')]),
+  // Fate : versions alternatives ; Prisma Illya est un spin-off (licence à part)
+  A(356, 'TV', 300, { romaji: 'Fate/stay night' }, [R(19603, 'ALTERNATIVE'), R(14829, 'PARENT')]),
+  A(19603, 'TV', 450, { romaji: 'Fate/stay night: Unlimited Blade Works' }, [R(356, 'ALTERNATIVE'), R(11741, 'PREQUEL', 'Fate/Zero 2nd Season'), R(14829, 'SPIN_OFF')]),
+  A(10087, 'TV', 500, { romaji: 'Fate/Zero' }, [R(11741, 'SEQUEL', 'Fate/Zero 2nd Season')]),
+  A(14829, 'ONA', 150, { romaji: 'Fate/kaleid liner Prisma☆Illya' }, [R(356, 'PARENT')]),
+  // Index / Railgun : Railgun est un spin-off (PARENT vers Index), deux licences
+  A(4654, 'TV', 300, { romaji: 'Toaru Majutsu no Index', english: 'A Certain Magical Index' }, [R(8937, 'SEQUEL', 'Toaru Majutsu no Index II')]),
+  A(6213, 'TV', 350, { romaji: 'Toaru Kagaku no Railgun', english: 'A Certain Scientific Railgun' }, [R(16049, 'SEQUEL', 'Toaru Kagaku no Railgun S'), R(4654, 'PARENT'), R(9047, 'SIDE_STORY')]),
+  A(9047, 'OVA', 20, { romaji: 'Toaru Kagaku no Railgun: Misaka-san wa Ima Chuumoku no Mato Desukara' }, [R(6213, 'PARENT')]),
+  A(104463, 'TV', 80, { romaji: 'Toaru Kagaku no Accelerator' }, [R(4654, 'PARENT')]),
+  // Gintama : saisons au nom différent et films
+  A(918, 'TV', 400, { romaji: 'Gintama', english: 'Gintama' }, [R(9969, 'SEQUEL', "Gintama'"), R(7472, 'SIDE_STORY', 'Gintama: Shinyaku Benizakura-hen')]),
+  A(15417, 'TV', 380, { romaji: "Gintama'", english: "Gintama' Enchousen" }, [R(918, 'PREQUEL'), R(20996, 'SEQUEL', 'Gintama°')]),
+  A(9969, 'TV', 390, { romaji: "Gintama'" }, [R(918, 'PREQUEL'), R(15417, 'SEQUEL')]),
+  A(15335, 'MOVIE', 150, { romaji: 'Gintama: Kanketsu-hen - Yorozuya yo Eien Nare', english: 'Gintama: The Movie: The Final Chapter: Be Forever Yorozuya' }, [R(918, 'PARENT')]),
+  // une autre œuvre sans lien
+  A(1, 'TV', 600, { romaji: 'Cowboy Bebop' }, []),
+];
+
+test('licences : saisons, parties, OAV et films regroupés', () => {
+  const F = Q.franchises(licences);
+  const same = (a, b) => F.get(a).key === F.get(b).key;
+  assert(same(16498, 104578) && same(16498, 18397), "L'Attaque des Titans : saisons, parties, OAV");
+  assert.strictEqual(F.get(99147).label, "L'Attaque des Titans");
+  assert(same(5081, 9790) && same(5081, 11597), 'Monogatari : suites et film préquelle');
+  assert(same(356, 19603) && same(19603, 10087), 'Fate/stay night, UBW et Fate/Zero');
+  assert(!same(356, 14829), 'Prisma Illya (spin-off) à part');
+  assert(!same(6213, 4654), 'Railgun (spin-off) séparé d\'Index');
+  assert(same(6213, 9047), 'OAV de Railgun avec Railgun');
+  assert(!same(104463, 4654), 'Accelerator (spin-off, parent inconnu dans ses relations) séparé');
+  assert(same(918, 15417) && same(918, 15335), 'Gintama : saisons et film');
+  assert(!same(1, 918));
+  assert.strictEqual(Q.seriesTitle('Attack on Titan Season 3 Part 2'), 'Attack on Titan');
+  assert.strictEqual(Q.seriesTitle("L'Attaque des Titans, saison 3"), "L'Attaque des Titans");
+  assert.strictEqual(Q.seriesTitle('Mob Psycho 100 II'), 'Mob Psycho 100');
+  assert.strictEqual(Q.seriesTitle('Re:Zero'), 'Re:Zero');
+});
+
+test('licences : toute réponse de la licence est juste', () => {
+  const F = Q.franchises(licences);
+  const ok = (text, id) => Q.isCorrect(text, { titles: licences.find(a => a.id === id).titles, accept: F.get(id).titles });
+  assert(ok("L'Attaque des Titans", 104578), 'titre de la saison 1 pour la saison 3 partie 2');
+  assert(ok('Shingeki no Kyojin Season 2', 18397), 'autre saison pour l\'OAV');
+  assert(ok('Shingeki no Kyojin: The Final Season', 16498), 'saison absente du catalogue (titre des relations)');
+  assert(ok('Bakemonogatari', 9790), 'Monogatari');
+  assert(ok('Kizumonogatari', 11597));
+  assert(ok('Fate/Zero', 19603));
+  assert(ok('Fate/stay night', 19603));
+  assert(!ok('Fate/kaleid liner Prisma Illya', 19603), 'spin-off : faux');
+  assert(ok('Railgun', 9047) === false, 'un mot seul ne suffit pas');
+  assert(ok('A Certain Scientific Railgun', 9047));
+  assert(!ok('A Certain Magical Index', 6213), 'Index pour Railgun : faux');
+  assert(ok('Gintama', 15335), 'Gintama pour le film');
+  assert(ok("Gintama'", 918));
+  assert(!ok('Cowboy Bebop', 918));
+  // sans licence connue : la partie avant les deux-points suffit
+  assert(Q.isCorrect('Demon Slayer', { titles: { english: 'Demon Slayer: Kimetsu no Yaiba' } }));
+  assert(!Q.isCorrect('Re', { titles: { english: 'Re:Zero - Starting Life in Another World' } }));
+});
+
+test('licences : une suggestion par licence, pas deux saisons dans une partie', () => {
+  const F = Q.franchises(licences);
+  const entries = new Map();
+  for (const a of licences) { const f = F.get(a.id); entries.set(f.key, { id: f.key, label: f.label, all: f.titles }); }
+  const dict = Q.buildDict([...entries.values()]);
+  const s = Q.suggest(dict, 'shingeki', 8);
+  assert.strictEqual(s.length, 1, 'une seule entrée pour toutes les saisons');
+  assert.strictEqual(s[0].label, "L'Attaque des Titans");
+  assert.strictEqual(Q.suggest(dict, 'attack on titan season 3', 8)[0].label, "L'Attaque des Titans");
+  const toaru = Q.suggest(dict, 'toaru', 8).map(d => d.label).sort();
+  assert.deepStrictEqual(toaru, ['A Certain Magical Index', 'A Certain Scientific Railgun', 'Toaru Kagaku no Accelerator']);
+  // tirage : jamais deux génériques de la même licence
+  const cat = licences.map(a => ({ ...a, fid: F.get(a.id).key, popRank: 0.5, themes: [{ slug: 'OP1', type: 'OP', seq: 1 }] }));
+  for (let seed = 1; seed < 30; seed++) {
+    const picked = Q.pick(cat, [], { rounds: 6, types: 'both', difficulty: 'melange', discovery: 1 }, {}, seed);
+    const keys = picked.map(p => F.get(p.animeId).key);
+    assert.strictEqual(new Set(keys).size, keys.length);
+  }
 });
 
 /* ------------------------------- Générique du jour ------------------------------- */
