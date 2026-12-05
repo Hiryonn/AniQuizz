@@ -1,0 +1,35 @@
+{
+  "name": "aniquizz",
+  "productName": "AniQuizz",
+  "version": "1.0.0",
+  "description": "Devine l'animé à son opening ou son ending, seul ou en salon avec tes amis, sur les animés que vous avez vus.",
+  "main": "main.js",
+  "author": "Ednid Factory",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder",
+    "test": "node test/run.js"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.ednidfactory.aniquizz",
+    "productName": "AniQuizz",
+    "directories": { "buildResources": "build", "output": "dist" },
+    "files": ["main.js", "preload.js", "src/**", "renderer/**", "assets/icon.png"],
+    "win": { "target": ["nsis", "portable"], "icon": "build/icon.ico" },
+    "portable": { "artifactName": "AniQuizz-Portable.exe" },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "shortcutName": "AniQuizz"
+    },
+    "mac": { "target": "dmg", "icon": "build/icon.png" },
+    "linux": { "target": "AppImage", "icon": "build/icon.png" }
+  }
+}

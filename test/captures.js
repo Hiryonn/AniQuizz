@@ -1,0 +1,124 @@
+// Captures de chaque écran, sans afficher de fenêtre (fenêtres transparentes, hors écran, son coupé).
+//   electron test/captures.js <dossier de sortie>
+// Salon : deux fenêtres de l'appli (hôte et invité) reliées par Supabase Realtime ; il faut
+// l'URL et la clé publique du projet dans AQ_SUPABASE_URL et AQ_SUPABASE_KEY.
+'use strict';
+const Module = require('module');
+const electron = require('electron');
+const fs = require('fs');
+const path = require('path');
+const { app } = electron;
+
+// Toutes les fenêtres de l'appli sont rendues hors écran (rien ne s'affiche, minuteurs non ralentis)
+class HiddenWindow extends electron.BrowserWindow {
+  constructor(o = {}) {
+    super({ ...o, show: false, webPreferences: { ...(o.webPreferences || {}), offscreen: true, backgroundThrottling: false } });
+  }
+}
+const patched = new Proxy(electron, { get: (t, k) => (k === 'BrowserWindow' ? HiddenWindow : t[k]) });
+const load = Module._load;
+Module._load = function (req, ...rest) { return req === 'electron' ? patched : load.call(this, req, ...rest); };
+
+const OUT = path.resolve(process.argv[process.argv.length - 1]);
+fs.mkdirSync(OUT, { recursive: true });
+const wins = [];
+app.on('browser-window-created', (_e, w) => {
+  w.webContents.setAudioMuted(true);
+  w.webContents.setFrameRate(10);
+  w.webContents.on('console-message', (_ev, level, msg) => { if (level >= 2) console.log('[page]', msg); });
+  wins.push(w);
+});
+require('../main.js');
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const js = (w, code) => w.webContents.executeJavaScript(code, true);
+async function shot(w, name) {
+  await sleep(400);
+  const img = await w.webContents.capturePage();
+  fs.writeFileSync(path.join(OUT, name + '.png'), img.toPNG());
+  console.log('capture', name);
+}
+async function until(w, code, ms = 120000, step = 500) {
+  const t = Date.now();
+  while (Date.now() - t < ms) {
+    if (await js(w, code).catch(() => false)) return true;
+    await sleep(step);
+  }
+  throw new Error('délai dépassé : ' + code);
+}
+
+function roomScript(code, uid, name, host) {
+  return `(async () => {
+    S.account = { signedIn: true, user: { id: ${JSON.stringify(uid)}, displayName: ${JSON.stringify(name)} } };
+    const room = new Realtime.RealtimeRoom({ url: ${JSON.stringify(process.env.AQ_SUPABASE_URL)}, anonKey: ${JSON.stringify(process.env.AQ_SUPABASE_KEY)}, topic: 'aniquizz:${code}', key: ${JSON.stringify(uid)} });
+    S.mode = 'salon'; S.code = '${code}';
+    const g = new Game({ room, me: me(), host: ${host}, api, seen: await api.seenIds(), mode: 'salon' });
+    attachGame(g);
+    await g.start(${host} ? { ...S.st.settings.last, rounds: 3, duration: 10, discovery: 0.2 } : null);
+    $('#roomBadge').textContent = '${code}'; $('#roomBadge').classList.remove('hidden');
+    renderLobby();
+    return true;
+  })()`;
+}
+
+app.whenReady().then(async () => {
+  try {
+    while (!wins.length) await sleep(100);
+    const host = wins[0];
+    host.setSize(1280, 820);
+    await until(host, 'typeof S !== "undefined" && !!S.st');
+    console.log('catalogue…');
+    await until(host, 'S.st.catalogue.playable > 0 && (!S.st.catalogue.state.step || S.st.catalogue.state.step === "Prêt")', 300000, 2000);
+    await js(host, 'refreshState().then(() => renderHome())');
+    console.log(JSON.stringify(await js(host, 'S.st.catalogue')), JSON.stringify(await js(host, 'S.st.seen')), JSON.stringify(await js(host, 'S.st.community')));
+    await shot(host, '1-accueil');
+    await js(host, 'openSettings()');
+    await shot(host, '2-reglages');
+    await js(host, "document.querySelector('#modalRoot').innerHTML = ''; renderSetup('solo')");
+    await shot(host, '3-partie-solo');
+
+    // Partie solo, 2 manches
+    await js(host, "S.draft.rounds = 5; S.draft.duration = 10; startSolo({ ...S.draft, rounds: 2, duration: 10 })");
+    await until(host, 'S.game && S.game.state.phase === "round"', 90000);
+    await js(host, `(() => { const i = document.querySelector('#answer'); i.value = 'one p'; i.dispatchEvent(new Event('input')); return true; })()`);
+    await shot(host, '4-manche-solo');
+    console.log('audio solo :', await js(host, 'JSON.stringify({ src: player.currentSrc, ready: player.readyState, err: player.error && player.error.code })'));
+    await js(host, "S.game.answer('One Piece')");
+    await until(host, 'S.game.state.phase === "reveal"', 30000);
+    await shot(host, '5-revelation-solo');
+    await until(host, 'S.view === "end"', 120000, 1000);
+    await shot(host, '6-fin-solo');
+    await js(host, 'leaveGame()');
+
+    if (process.env.AQ_SUPABASE_URL) {
+      // Salon : une deuxième fenêtre joue l'invité
+      const code = 'TEST' + Math.floor(Math.random() * 90 + 10);
+      const guest = new HiddenWindow({ width: 1280, height: 820, webPreferences: { preload: path.join(__dirname, '..', 'preload.js'), contextIsolation: true, sandbox: true } });
+      await guest.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+      await until(guest, 'typeof S !== "undefined" && !!S.st');
+      await js(host, roomScript(code, 'capture-hote', 'Xarrin', true));
+      await js(guest, roomScript(code, 'capture-invite', 'Invité', false));
+      await until(host, 'S.game.state.players.length === 2', 30000);
+      await sleep(1500);
+      await shot(host, '7-salon-hote');
+      await shot(guest, '8-salon-invite');
+      await js(host, 'S.game.run(); true');
+      await until(host, 'S.game.state.phase === "round"', 120000);
+      await js(guest, "S.game.answer('Naruto')");
+      await sleep(800);
+      await shot(host, '9-manche-salon');
+      await until(host, 'S.game.state.phase === "reveal"', 30000);
+      await shot(host, '10-revelation-salon');
+      await until(host, 'S.view === "end"', 180000, 1000);
+      await shot(host, '11-classement-salon');
+      await js(guest, 'leaveGame()');
+      await js(host, 'leaveGame()');
+    }
+    console.log('terminé');
+  } catch (e) {
+    console.log('ERREUR', e.message);
+    for (const [i, w] of wins.entries()) await shot(w, 'erreur-' + i).catch(() => {});
+    process.exitCode = 1;
+  }
+  setTimeout(() => app.exit(process.exitCode || 0), 500);
+});

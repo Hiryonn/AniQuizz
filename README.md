@@ -1,0 +1,34 @@
+# AniQuizz
+
+Devine l'animé à son opening ou son ending, seul ou en salon avec tes amis Ednid, sur les animés que vous avez vus. Un logiciel de la boutique **Ednid Factory**.
+
+## Lancer
+
+- `lancer.bat` : installe les dépendances la première fois puis ouvre l'appli (Node.js requis).
+- `construire-exe.bat` : construit l'installateur et la version portable dans `dist`.
+- `npm test` : tests (sans réseau).
+
+## Comment ça marche
+
+- **Partie solo** : réglages (manches, durée d'un extrait, openings / endings, difficulté, part de « découverte »), puis une manche = un extrait ; on tape le titre de l'animé (autocomplétion en français, romaji et anglais). Bonne réponse : 100 points, plus jusqu'à 50 selon la vitesse.
+- **Salons** : avec le compte Ednid du launcher, « Créer un salon » donne un code de 6 caractères ; les amis le tapent dans « Rejoindre un salon » ou cliquent sur « Rejoindre » sur ton activité dans le launcher. L'hôte règle la partie et la lance ; il tire les morceaux, envoie les manches et compte les points. Tout passe par Supabase Realtime (diffusion et présence, projet commun au launcher et à Midcord).
+- **Animés vus** : ta liste AniRate (Terminé, En cours, Revisionnage, sur ce PC et en ligne) et ton historique AniWatch. En salon, on tire tour à tour dans les listes de chaque joueur présent, comme les listes des quiz musicaux ; la « découverte » ajoute des animés que personne n'a vus. Ta liste est envoyée à l'hôte pour le tirage, sans être affichée.
+- **Difficulté** : la part des joueurs AniRate qui ont vu l'animé (fonction `aniquizz_seen`, fichier `ednid-factory/supabase/aniquizz.sql`) : vu par beaucoup = facile, par peu = difficile. Tant qu'il y a moins de 20 joueurs AniRate, la popularité de l'animé compte aussi ; sans compte ou sans la fonction, seule la popularité compte. Les endings et les openings suivants sont un peu plus durs.
+
+## D'où viennent les données
+
+| Quoi | Source | Conditions |
+| --- | --- | --- |
+| Titres, affiches, popularité | API GraphQL d'AniList | usage non commercial, 90 requêtes / min |
+| Titres français | Wikidata (propriété P8729) | données libres (CC0) |
+| Openings et endings (morceau, artiste, OP/ED) | API d'AnimeThemes (`rs.animethemes.moe/graphql`) | usage non commercial, 90 requêtes / min |
+| Extraits (réglage par défaut) | API de recherche d'Apple (iTunes Search API) : extrait officiel de 30 s | ~20 requêtes / min, lien « Écouter sur Apple Music » à côté de l'extrait |
+| Extraits (autre réglage) | AnimeThemes : le générique lu en ligne | usage non commercial |
+
+Aucun fichier audio ou vidéo n'est téléchargé ni gardé : seulement les liens. Un morceau introuvable est sauté ; « Mauvais extrait ? » l'écarte des parties suivantes.
+
+Données sur le PC : `%APPDATA%\AniQuizz\data` (catalogue, liens des extraits trouvés, réglages, parties jouées).
+
+## Publier une version
+
+`publier-logiciel.bat` (script `ednid-factory/scripts/publier-logiciel.js`) : version, tag, Release GitHub construite par `.github/workflows/release.yml`, puis mise à jour du catalogue du launcher.
