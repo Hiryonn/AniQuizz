@@ -268,6 +268,143 @@ test('partie solo : passer, aucune réponse, chrono', async () => {
   assert(Date.now() - t0 < 30000);
 });
 
+/* ------------------------------- Générique du jour ------------------------------- */
+const Daily = require('../src/daily');
+const dailyCat = n => Array.from({ length: n }, (_, i) => ({
+  id: 1000 + i, popularity: 50000 + i * 5000, titles: { romaji: 'Anime ' + i },
+  themes: [{ slug: 'OP1', type: 'OP', seq: 1, audio: 'https://a.animethemes.moe/x' + i + '.ogg' }, { slug: 'OP2', type: 'OP', seq: 2, audio: 'https://a.animethemes.moe/y' + i + '.ogg' }, { slug: 'ED1', type: 'ED', seq: 1, audio: 'https://a.animethemes.moe/z' + i + '.ogg' }],
+}));
+
+test('générique du jour : même tirage partout, change chaque jour', () => {
+  const cat = dailyCat(120);
+  const a = Daily.pickDaily(cat, '2026-12-05');
+  assert(a && a.slug.startsWith('OP'), 'un opening');
+  assert(cat.find(x => x.id === a.animeId).popularity >= 100000, 'un animé connu');
+  // un autre PC : catalogue dans un autre ordre, avec des animés en plus ou en moins
+  const other = cat.slice().reverse().filter(x => x.id === a.animeId || x.id % 7);
+  other.push(...dailyCat(130).slice(120).map(x => ({ ...x, popularity: 10 })));
+  assert.deepStrictEqual(Daily.pickDaily(other, '2026-12-05'), a);
+  const days = new Set();
+  for (let i = 0; i < 20; i++) days.add(Daily.pickDaily(cat, Daily.addDays('2026-12-05', i)).animeId);
+  assert(days.size >= 15, 'varié d\'un jour à l\'autre');
+  assert.strictEqual(Daily.dayNumber('2026-12-05'), 1);
+  assert.strictEqual(Daily.dayNumber('2027-01-01'), 28);
+  assert.strictEqual(Daily.dayKey(new Date('2026-12-05T23:30:00Z')), '2026-12-06', 'minuit heure de Paris');
+});
+
+test('générique du jour : extraits, indices, partage, stats', () => {
+  assert.deepStrictEqual(Daily.CLIPS, [1, 2, 4, 7, 11, 16]);
+  assert.strictEqual(Daily.clipFor([]), 1);
+  assert.strictEqual(Daily.clipFor([{ skip: true }, { text: 'x', ok: false }]), 4);
+  const info = { year: 2023, format: 'TV', titles: { fr: 'Frieren' }, theme: { seq: 1, artists: [{ name: 'YOASOBI' }] } };
+  assert.strictEqual(Daily.hints(info, 0).length, 0);
+  assert.deepStrictEqual(Daily.hints(info, 2).map(h => h.value), ['2023', 'Série TV']);
+  assert(/^F… \(7 /.test(Daily.hints(info, 5)[4].value));
+  const r = { day: '2026-12-06', guesses: [{ text: 'Naruto', ok: false }, { skip: true }, { text: 'Frieren', ok: true }], won: true };
+  assert(Daily.isDone(r));
+  assert.strictEqual(Daily.squares(r), '🟥⬛🟩⬜⬜⬜');
+  const share = Daily.shareText(r);
+  assert(share.includes('n° 2') && share.includes('3/6') && !share.includes('Frieren'), 'pas de réponse dans le partage');
+  const days = {
+    '2026-12-05': { day: '2026-12-05', guesses: [{ text: 'a', ok: true }], won: true },
+    '2026-12-06': r,
+    '2026-12-08': { day: '2026-12-08', guesses: Array(6).fill({ skip: true }), won: false },
+    '2026-12-09': { day: '2026-12-09', guesses: [{ text: 'a', ok: true }, { text: 'b', ok: true }], won: true },
+    '2026-12-10': { day: '2026-12-10', guesses: [{ text: 'z', ok: false }], won: false }, // pas fini
+  };
+  const st = Daily.stats(days, '2026-12-10');
+  assert.strictEqual(st.played, 4);
+  assert.strictEqual(st.won, 3);
+  assert.strictEqual(st.maxStreak, 2);
+  assert.strictEqual(st.streak, 1, 'série en cours : hier gagné');
+  assert.deepStrictEqual(st.dist, [1, 1, 1, 0, 0, 0]);
+  assert.strictEqual(Daily.stats(days, '2026-12-12').streak, 0, 'série cassée');
+});
+
+/* ------------------------------------ Expédition ------------------------------------ */
+const Exp = require('../src/expedition');
+
+test('expédition : carte, salles accessibles, héros débloqués', () => {
+  const run = Exp.newRun('barde', 42);
+  assert.strictEqual(run.map.length, Exp.ROWS);
+  assert.strictEqual(run.map[Exp.ROWS - 1][0].type, 'boss');
+  assert(run.map[0].every(n => n.type === 'combat'));
+  assert.strictEqual(Exp.nextRooms(run).length, 3);
+  assert.strictEqual(Exp.enter(run, 2, 0), null, 'pas de saut de rangée');
+  assert.strictEqual(Exp.enter(run, 0, 0), 'combat');
+  assert(run.combat && run.combat.enemy.hp > 0);
+  assert.deepStrictEqual(Exp.unlockedHeroes({}), ['barde']);
+  assert.deepStrictEqual(Exp.unlockedHeroes({ bestFloor: 2 }), ['barde', 'duelliste']);
+  assert.strictEqual(Exp.unlockedHeroes({ bestFloor: 3 }).length, 3);
+  const g = Exp.newRun('gardien', 1);
+  assert.strictEqual(g.maxHp, 130);
+  assert(g.relics.includes('bouclier'));
+  // même graine, même carte (sauvegarde)
+  assert.deepStrictEqual(Exp.newRun('barde', 42).map, Exp.newRun('barde', 42).map);
+});
+
+test('expédition : dégâts, atouts, défaite, victoire finale', () => {
+  const run = Exp.newRun('barde', 7);
+  Exp.enter(run, 0, 1);
+  const e = run.combat.enemy;
+  const slow = Exp.resolveTurn(run, { ok: true, ms: 15000, level: 'facile', type: 'OP' });
+  assert.strictEqual(slow.dealt, 25, 'lent et facile : 25');
+  const r2 = Exp.newRun('barde', 7);
+  Exp.enter(r2, 0, 1);
+  const fast = Exp.resolveTurn(r2, { ok: true, ms: 0, level: 'difficile', type: 'OP' });
+  assert(fast.dealt > slow.dealt * 2, 'rapide et difficile : bien plus');
+  const hp = run.hp;
+  const miss = Exp.resolveTurn(run, { ok: false });
+  assert.strictEqual(miss.taken, e.atk);
+  assert.strictEqual(run.hp, hp - e.atk);
+  // atouts : bouclier, seconde chance, vampire, éclair
+  run.relics.push('bouclier', 'seconde', 'vampire', 'eclair');
+  assert(Exp.resolveTurn(run, { ok: false }).saved, 'seconde chance');
+  assert.strictEqual(Exp.resolveTurn(run, { ok: false }).taken, Math.round(e.atk * 0.7));
+  run.hp = 50;
+  const crit = Exp.resolveTurn(run, { ok: true, ms: 1000, level: 'facile', type: 'OP' });
+  assert(crit.crit && crit.heal === 6);
+  // jusqu'à la victoire : récompense
+  while (run.combat) Exp.resolveTurn(run, { ok: true, ms: 0, level: 'difficile', type: 'OP' });
+  assert(run.reward, 'récompense après la victoire');
+  assert.strictEqual(run.stats.defeated, 1);
+  const choice = run.reward.relics[0];
+  Exp.takeReward(run, choice || null);
+  assert(!run.reward);
+  if (choice) assert(run.relics.includes(choice));
+  // défaite
+  const d = Exp.newRun('duelliste', 3);
+  Exp.enter(d, 0, 0);
+  while (!d.over) Exp.resolveTurn(d, { ok: false });
+  assert(d.over && !d.won && d.hp === 0);
+  // boss du dernier étage : victoire
+  const w = Exp.newRun('barde', 9);
+  w.floor = 3;
+  w.combat = { enemy: Exp.makeEnemy(3, 'boss', 0), level: 'difficile', streak: 0, turns: 0 };
+  while (!w.over) Exp.resolveTurn(w, { ok: true, ms: 0, level: 'difficile', type: 'OP' });
+  assert(w.won);
+  const meta = Exp.finish({}, w);
+  assert.strictEqual(meta.wins, 1);
+  assert.strictEqual(meta.bestFloor, 4);
+  assert.strictEqual(Exp.unlockedHeroes(meta).length, 3);
+});
+
+test('expédition : boss vaincu, étage suivant', () => {
+  const run = Exp.newRun('barde', 11);
+  run.combat = { enemy: Exp.makeEnemy(1, 'boss', 0), level: 'moyen', streak: 0, turns: 0 };
+  run.hp = 40;
+  while (run.combat) Exp.resolveTurn(run, { ok: true, ms: 0, level: 'moyen', type: 'OP' });
+  assert(run.reward && run.reward.next);
+  Exp.takeReward(run, null);
+  assert.strictEqual(run.floor, 2);
+  assert.strictEqual(run.pos, null);
+  assert(run.hp > 40, 'soins après le boss');
+  const e2 = Exp.makeEnemy(2, 'combat', 0.1);
+  assert(e2.hp > Exp.makeEnemy(1, 'combat', 0.1).hp, 'ennemis plus solides en montant');
+  assert.strictEqual(Exp.combatLevel(1, 'combat', 0.1), 'facile');
+  assert.strictEqual(Exp.combatLevel(3, 'boss', 0.9), 'difficile');
+});
+
 (async () => {
   for (const t of tests) {
     try {

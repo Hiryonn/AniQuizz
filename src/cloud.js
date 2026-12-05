@@ -10,13 +10,13 @@ function setFetch(f) { if (f) fetchImpl = f; }
 
 const usable = acc => !!(acc && acc.signedIn && acc.user && acc.supabase && acc.supabase.url && acc.supabase.anonKey && acc.supabase.accessToken);
 
-async function call(acc, method, query, body) {
+async function call(acc, method, query, body, extra) {
   if (!usable(acc)) return { ok: false, reason: 'no-account' };
   let res;
   try {
     res = await fetchImpl(`${acc.supabase.url.replace(/\/$/, '')}/rest/v1/${query}`, {
       method,
-      headers: { apikey: acc.supabase.anonKey, Authorization: `Bearer ${acc.supabase.accessToken}`, 'Content-Type': 'application/json', Accept: 'application/json' },
+      headers: { apikey: acc.supabase.anonKey, Authorization: `Bearer ${acc.supabase.accessToken}`, 'Content-Type': 'application/json', Accept: 'application/json', ...(extra || {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (e) { return { ok: false, reason: 'network', error: e.message }; }
@@ -63,4 +63,17 @@ async function popular(acc, n = 300) {
   return r.ok ? { ok: true, rows: (r.data || []).map(x => ({ id: x.media_id, viewers: x.viewers })) } : r;
 }
 
-module.exports = { setFetch, usable, myList, community, popular };
+/* ------------------------- Générique du jour : classement entre amis -------------------------
+ * Table aniquizz_daily (ednid-factory/supabase/aniquizz.sql) : un résultat par joueur et par jour,
+ * visible par ses amis seulement. Sans la table : reason 'missing', le défi marche quand même. */
+async function dailySubmit(acc, day, tries, won) {
+  if (!usable(acc)) return { ok: false, reason: 'no-account' };
+  return call(acc, 'POST', 'aniquizz_daily?on_conflict=user_id,day', { day, tries, won: !!won }, { Prefer: 'resolution=ignore-duplicates,return=minimal' });
+}
+
+async function dailyBoard(acc, day) {
+  const r = await call(acc, 'POST', 'rpc/aniquizz_daily_board', { d: day });
+  return r.ok ? { ok: true, rows: (r.data || []).map(x => ({ uid: x.user_id, name: x.name || 'Joueur', avatar: x.avatar || '', tries: x.tries, won: !!x.won, me: x.user_id === acc.user.id })) } : r;
+}
+
+module.exports = { setFetch, usable, myList, community, popular, dailySubmit, dailyBoard };

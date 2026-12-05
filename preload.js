@@ -33,6 +33,13 @@ contextBridge.exposeInMainWorld('api', {
   report: (animeId, slug) => call('game:report', animeId, slug),
   finished: summary => call('game:finished', summary),
 
+  dailyToday: () => call('daily:today'),
+  dailySave: result => call('daily:save', result),
+  dailyBoard: () => call('daily:board'),
+  copy: text => call('clipboard:write', text),
+  expGet: () => call('exp:get'),
+  expSave: data => call('exp:save', data),
+
   setSettings: patch => call('settings:set', patch),
   supabase: () => call('supabase:config'),
   takeJoin: () => call('room:take-join'),

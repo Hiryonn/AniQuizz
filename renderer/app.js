@@ -20,6 +20,8 @@ const S = {
 const ICONS = {
   solo: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 3a9 9 0 0 0-9 9v5a3 3 0 0 0 3 3h1a1 1 0 0 0 1-1v-6a1 1 0 0 0-1-1H5a7 7 0 0 1 14 0h-2a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h1a3 3 0 0 0 3-3v-5a9 9 0 0 0-9-9z"/></svg>',
   create: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-7 1.6-7 4v2h11.3A6 6 0 0 1 13 17c0-1.4.5-2.7 1.3-3.7A13 13 0 0 0 9 13zm10-1h-2v3h-3v2h3v3h2v-3h3v-2h-3z"/></svg>',
+  daily: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M7 2v2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2zm-2 7h14v10H5zm7 1.5v4.55A2.5 2.5 0 1 0 13.5 17v-4.5H16v-2z"/></svg>',
+  exp: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M14 6l-3.75 5 2.85 3.8-1.6 1.2C9.81 13.75 7 10 7 10l-6 8h22z"/></svg>',
   join: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M10 17l1.4 1.4L17.8 12l-6.4-6.4L10 7l4 4H3v2h11zm9-14h-7v2h7v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg>',
 };
 
@@ -140,6 +142,18 @@ function renderHome() {
         </div>
       </div>
     </div>
+    <div class="modes two">
+      <button class="mode feature daily-card" id="goDaily">
+        <span class="ico">${ICONS.daily}</span>
+        <div><h3>Le générique du jour <span class="tag">n° ${st.daily.number}</span></h3>
+        <p>${st.daily.done ? (st.daily.won ? `Trouvé en ${st.daily.tries} essai${st.daily.tries > 1 ? 's' : ''} ! Reviens demain pour le suivant.` : 'Raté aujourd\'hui… Reviens demain pour le suivant.') : 'Le même générique pour tout le monde, six essais : l\'extrait s\'allonge à chaque essai.'}${st.daily.streak ? ` <b>Série : ${st.daily.streak} jour${st.daily.streak > 1 ? 's' : ''}</b>` : ''}</p></div>
+      </button>
+      <button class="mode feature exp-card" id="goExp">
+        <span class="ico">${ICONS.exp}</span>
+        <div><h3>Expédition</h3>
+        <p>${st.expedition.inRun ? `Expédition en cours : étage ${st.expedition.floor} sur 3. Reprends là où tu t'étais arrêté.` : 'Aventure solo en trois étages : bats les ennemis à coups de génériques, gagne des atouts, affronte les boss.'}${st.expedition.best && st.expedition.best.bestScore ? ` <b>Record : ${st.expedition.best.bestScore} pts</b>` : ''}</p></div>
+      </button>
+    </div>
     <div class="cols">
       <div class="card">
         <h2>Catalogue</h2>
@@ -149,11 +163,13 @@ function renderHome() {
       </div>
       <div class="card">
         <h2>Dernières parties</h2>
-        ${hist.length ? `<div class="history">${hist.map(h => `<div class="row"><span>${h.mode === 'salon' ? `Salon · ${h.rank}<sup>${h.rank === 1 ? 'er' : 'e'}</sup> sur ${h.players}` : 'Solo'}</span><span class="muted">${h.correct} / ${h.rounds} · ${h.points} pts</span></div>`).join('')}</div>` : '<div class="muted">Pas encore de partie : lance-toi !</div>'}
+        ${hist.length ? `<div class="history">${hist.map(h => `<div class="row"><span>${h.mode === 'salon' ? `Salon · ${h.rank}<sup>${h.rank === 1 ? 'er' : 'e'}</sup> sur ${h.players}` : h.mode === 'expedition' ? 'Expédition' : 'Solo'}</span><span class="muted">${h.correct} / ${h.rounds} · ${h.points} pts</span></div>`).join('')}</div>` : '<div class="muted">Pas encore de partie : lance-toi !</div>'}
       </div>
     </div>
   </div>`;
   $('#goSolo').onclick = () => renderSetup('solo');
+  $('#goDaily').onclick = () => window.openDaily();
+  $('#goExp').onclick = () => window.openExpedition();
   $('#goCreate').onclick = () => canSalon() && createRoom();
   const code = $('#joinCode');
   if (code) {
@@ -623,7 +639,11 @@ function openSettings() {
 
 /* ------------------------------------ Démarrage ------------------------------------ */
 async function init() {
-  $('#brand').onclick = () => { if (!S.game) refreshState().then(renderHome); };
+  $('#brand').onclick = () => {
+    if (S.game) return;
+    if (S.onLeave) { S.onLeave(); S.onLeave = null; }
+    refreshState().then(renderHome);
+  };
   $('#settingsBtn').onclick = openSettings;
   await refreshState();
   if (window.EdnidUI) {

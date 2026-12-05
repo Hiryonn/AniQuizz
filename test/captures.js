@@ -92,6 +92,60 @@ app.whenReady().then(async () => {
     await until(host, 'S.view === "end"', 120000, 1000);
     await shot(host, '6-fin-solo');
     await js(host, 'leaveGame()');
+    await until(host, 'S.view === "home"', 20000);
+
+    // Générique du jour
+    await js(host, 'openDaily()');
+    await until(host, '!!document.querySelector("#play") || !!document.querySelector("#share")', 60000);
+    if (await js(host, '!!document.querySelector("#play")')) {
+      await js(host, 'guess("Naruto")');
+      await sleep(600);
+      await js(host, 'guess(null)');
+      await sleep(2500);
+      await js(host, `(() => { const i = document.querySelector('#answer'); i.value = 'dra'; i.dispatchEvent(new Event('input')); return true; })()`);
+      console.log('audio jour :', await audioState());
+      await shot(host, '12-jour-essais');
+      await js(host, 'document.querySelector("#answer").blur(); guess(mainTitle(D.data.info.titles))');
+      await until(host, '!!document.querySelector("#share")', 10000);
+      await sleep(1500);
+    }
+    await shot(host, '13-jour-trouve');
+    await js(host, 'document.querySelector("#listen").click()');
+    await sleep(2500);
+    console.log('audio jour (écoute depuis 0 s) :', await audioState());
+    await js(host, 'Clip.stop()');
+    console.log('partage :', JSON.stringify(await js(host, 'Daily.shareText(D.data.result)')));
+
+    // Expédition
+    await js(host, 'Clip.reset(); openExpedition()');
+    await until(host, '!!document.querySelector("#go") || !!document.querySelector(".exp-bar")', 20000);
+    await shot(host, '14-expedition-heros');
+    if (await js(host, '!!document.querySelector("#go")')) await js(host, 'document.querySelector("#go").click()');
+    await until(host, '!!document.querySelector(".node.can")', 20000);
+    await shot(host, '15-expedition-carte');
+    await js(host, 'document.querySelector(".node.can").click()');
+    await until(host, 'X.turn && X.turn.phase === "play"', 90000);
+    await js(host, `(() => { const i = document.querySelector('#answer'); i.value = 'sp'; i.dispatchEvent(new Event('input')); return true; })()`);
+    await sleep(1200);
+    console.log('audio expédition (début prévu', await js(host, 'X.turn.start'), 's) :', await audioState());
+    await shot(host, '16-expedition-combat');
+    await js(host, 'xAnswer(mainTitle(X.turn.info.titles))');
+    await sleep(500);
+    await shot(host, '17-expedition-coup');
+    // on termine le combat
+    for (let k = 0; k < 12 && await js(host, '!!(X.run && X.run.combat)'); k++) {
+      await js(host, 'document.querySelector("#cont") && document.querySelector("#cont").click()');
+      await until(host, '(X.turn && X.turn.phase === "play") || !(X.run && X.run.combat)', 90000);
+      if (await js(host, '!!(X.turn && X.turn.phase === "play")')) await js(host, 'xAnswer(mainTitle(X.turn.info.titles))');
+      await sleep(300);
+    }
+    await js(host, 'document.querySelector("#cont") && document.querySelector("#cont").click()');
+    await sleep(600);
+    await shot(host, '18-expedition-atout');
+    console.log('expédition :', JSON.stringify(await js(host, '({ hp: X.run && X.run.hp, score: X.run && X.run.score, reward: X.run && X.run.reward, stats: X.run && X.run.stats })')));
+    await js(host, 'xLeave()');
+    await until(host, 'S.view === "home"', 20000);
+    await shot(host, '19-accueil-apres');
 
     if (process.env.AQ_SUPABASE_URL) {
       // Salon : une deuxième fenêtre joue l'invité

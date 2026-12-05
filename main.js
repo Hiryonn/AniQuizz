@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, net, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, net, nativeImage, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const ednidLink = require('./src/ednid-link'); // compte, thème, présence (launcher Ednid Factory)
@@ -9,6 +9,7 @@ const frtitles = require('./src/frtitles');
 const cloud = require('./src/cloud');
 const seen = require('./src/seen');
 const Q = require('./src/quiz');
+const Daily = require('./src/daily');
 const { Catalogue } = require('./src/catalogue');
 
 let win = null;
@@ -25,8 +26,10 @@ const store = {
   reported: {}, // "id:slug" -> date : extraits signalés, plus joués
   translations: {},
   history: [], // parties jouées
+  daily: { days: {} }, // générique du jour : 'AAAA-MM-JJ' -> { day, guesses, won, done, animeId, slug }
+  expedition: { run: null, meta: {} }, // partie d'Expédition en cours, records et déblocages
 };
-const FILES = { settings: 'settings.json', catalogue: 'catalogue.json', reported: 'reported.json', translations: 'translations.json', history: 'history.json' };
+const FILES = { settings: 'settings.json', catalogue: 'catalogue.json', reported: 'reported.json', translations: 'translations.json', history: 'history.json', daily: 'daily.json', expedition: 'expedition.json' };
 
 /* --------------------------------- Stockage --------------------------------- */
 function loadAll() {
@@ -133,6 +136,15 @@ function revealInfo(animeId, slug) {
   };
 }
 
+// Temps jusqu'au prochain défi (minuit, heure de Paris)
+function msToNextDay() {
+  const now = Date.now();
+  const today = Daily.dayKey(new Date(now));
+  let lo = 0, hi = 26 * 3600 * 1000;
+  while (hi - lo > 1000) { const mid = (lo + hi) / 2; if (Daily.dayKey(new Date(now + mid)) === today) lo = mid; else hi = mid; }
+  return Math.round(hi);
+}
+
 /* ------------------------------------ IPC ------------------------------------ */
 function registerIpc() {
   const wrap = fn => async (_e, ...a) => {
@@ -145,6 +157,13 @@ function registerIpc() {
     catalogue: { ...catalogue.stats(), state: catalogueState },
     community: { status: community.status, total: community.total },
     history: store.history.slice(0, 20),
+    daily: (() => {
+      const day = Daily.dayKey(new Date());
+      const r = store.daily.days[day];
+      const st = Daily.stats(store.daily.days, day);
+      return { day, number: Daily.dayNumber(day), done: Daily.isDone(r), won: !!(r && r.won), tries: r && r.guesses ? r.guesses.length : 0, streak: st.streak };
+    })(),
+    expedition: { inRun: !!(store.expedition.run && !store.expedition.run.over), floor: store.expedition.run ? store.expedition.run.floor : 0, best: store.expedition.meta || {} },
   }));
   ipcMain.handle('seen:refresh', async () => { await refreshSeen(); return { count: mySeen.ids.length, sources: mySeen.sources, ids: mySeen.ids }; });
   ipcMain.handle('seen:ids', () => mySeen.ids);
@@ -167,7 +186,7 @@ function registerIpc() {
   });
   ipcMain.handle('game:finished', (_e, summary) => {
     if (!summary || typeof summary !== 'object') return;
-    store.history.unshift({ at: Date.now(), mode: summary.mode === 'salon' ? 'salon' : 'solo', rounds: +summary.rounds || 0, correct: +summary.correct || 0, points: +summary.points || 0, rank: +summary.rank || 1, players: +summary.players || 1 });
+    store.history.unshift({ at: Date.now(), mode: ['salon', 'expedition'].includes(summary.mode) ? summary.mode : 'solo', rounds: +summary.rounds || 0, correct: +summary.correct || 0, points: +summary.points || 0, rank: +summary.rank || 1, players: +summary.players || 1 });
     store.history.length = Math.min(store.history.length, 200);
     save('history');
   });
@@ -193,6 +212,58 @@ function registerIpc() {
     if (!cloud.usable(acc)) return null;
     return { url: acc.supabase.url, anonKey: acc.supabase.anonKey, accessToken: acc.supabase.accessToken, user: acc.user };
   });
+  /* ------------------------------ Générique du jour ------------------------------ */
+  ipcMain.handle('daily:today', () => {
+    const day = Daily.dayKey(new Date());
+    let rec = store.daily.days[day];
+    // le tirage du jour est gardé : il ne change plus, même si le catalogue bouge
+    if (!rec || !catalogue.theme(rec.animeId, rec.slug)) {
+      const p = Daily.pickDaily(catalogue.playable(), day);
+      if (!p) return { day, number: Daily.dayNumber(day), none: true };
+      rec = store.daily.days[day] = { day, animeId: p.animeId, slug: p.slug, guesses: [], won: false, ...(rec && rec.guesses && rec.guesses.length ? { guesses: rec.guesses, won: rec.won } : {}) };
+      save('daily');
+    }
+    const t = catalogue.theme(rec.animeId, rec.slug);
+    return {
+      day, number: Daily.dayNumber(day), animeId: rec.animeId, slug: rec.slug,
+      audio: t && t.audio, info: revealInfo(rec.animeId, rec.slug),
+      result: { day, guesses: rec.guesses || [], won: !!rec.won },
+      stats: Daily.stats(store.daily.days, day),
+      nextAt: Date.now() + msToNextDay(),
+    };
+  });
+  ipcMain.handle('daily:save', async (_e, r) => {
+    const day = Daily.dayKey(new Date());
+    const rec = store.daily.days[day];
+    if (!rec || !r || r.day !== day || !Array.isArray(r.guesses)) return null;
+    rec.guesses = r.guesses.slice(0, Daily.TRIES).map(g => (g && g.skip ? { skip: true } : { text: String((g && g.text) || '').slice(0, 120), ok: !!(g && g.ok) }));
+    rec.won = rec.guesses.some(g => g.ok);
+    save('daily');
+    if (Daily.isDone(rec) && !rec.sent) {
+      const acc = cloud.usable(account) ? account : await getAccount();
+      const s = await cloud.dailySubmit(acc, day, rec.guesses.length, rec.won).catch(() => null);
+      if (s && s.ok) { rec.sent = true; save('daily'); }
+    }
+    return Daily.stats(store.daily.days, day);
+  });
+  ipcMain.handle('daily:board', async () => {
+    const acc = cloud.usable(account) ? account : await getAccount();
+    if (!cloud.usable(acc)) return { ok: false, reason: 'no-account' };
+    return cloud.dailyBoard(acc, Daily.dayKey(new Date())).catch(e => ({ ok: false, reason: 'network', error: e.message }));
+  });
+  ipcMain.handle('clipboard:write', (_e, text) => { clipboard.writeText(String(text || '').slice(0, 2000)); return true; });
+
+  /* --------------------------------- Expédition --------------------------------- */
+  ipcMain.handle('exp:get', () => store.expedition);
+  ipcMain.handle('exp:save', (_e, data) => {
+    if (!data || typeof data !== 'object') return false;
+    const json = JSON.stringify(data);
+    if (json.length > 500000) return false;
+    store.expedition = { run: data.run || null, meta: data.meta || {} };
+    save('expedition');
+    return true;
+  });
+
   ipcMain.handle('open:external', (_e, url) => {
     if (/^https:\/\/animethemes\.moe\//i.test(String(url))) shell.openExternal(url);
   });
