@@ -10,6 +10,7 @@ const cloud = require('./src/cloud');
 const seen = require('./src/seen');
 const Q = require('./src/quiz');
 const Daily = require('./src/daily');
+const Succes = require('./src/succes');
 const { Catalogue } = require('./src/catalogue');
 
 let win = null;
@@ -28,8 +29,9 @@ const store = {
   history: [], // parties jouées
   daily: { days: {} }, // générique du jour : 'AAAA-MM-JJ' -> { day, guesses, won, done, animeId, slug }
   expedition: { run: null, meta: {} }, // partie d'Expédition en cours, records et déblocages
+  succes: { unlocked: {}, counts: null }, // succès débloqués (id -> date) et compteurs cumulés
 };
-const FILES = { settings: 'settings.json', catalogue: 'catalogue.json', reported: 'reported.json', translations: 'translations.json', history: 'history.json', daily: 'daily.json', expedition: 'expedition.json' };
+const FILES = { settings: 'settings.json', catalogue: 'catalogue.json', reported: 'reported.json', translations: 'translations.json', history: 'history.json', daily: 'daily.json', expedition: 'expedition.json', succes: 'succes.json' };
 
 /* --------------------------------- Stockage --------------------------------- */
 function loadAll() {
@@ -148,6 +150,19 @@ function msToNextDay() {
   return Math.round(hi);
 }
 
+/* ------------------------------------ Succès ------------------------------------ */
+// Déclarés dans ednid-game.json ; le launcher lit ceux qui sont débloqués dans son succes.json.
+function checkSucces() {
+  const s = store.succes;
+  if (!s.unlocked || typeof s.unlocked !== 'object') s.unlocked = {};
+  if (!s.counts) s.counts = Succes.countsFromHistory(store.history);
+  const fresh = Succes.update(s.unlocked, { counts: s.counts, dailyDays: store.daily.days, expedition: store.expedition });
+  if (fresh.length) save('succes');
+  Succes.mirror(Succes.launcherDir(), s.unlocked);
+  for (const a of fresh) send('succes:unlocked', { id: a.id, name: a.name, description: a.description, tier: a.tier });
+  return fresh;
+}
+
 /* ------------------------------------ IPC ------------------------------------ */
 function registerIpc() {
   const wrap = fn => async (_e, ...a) => {
@@ -166,6 +181,7 @@ function registerIpc() {
       const st = Daily.stats(store.daily.days, day);
       return { day, number: Daily.dayNumber(day), done: Daily.isDone(r), won: !!(r && r.won), tries: r && r.guesses ? r.guesses.length : 0, streak: st.streak };
     })(),
+    succes: { unlocked: Object.keys(store.succes.unlocked || {}).length, total: Succes.DEFS.length },
     expedition: { inRun: !!(store.expedition.run && !store.expedition.run.over), floor: store.expedition.run ? store.expedition.run.floor : 0, best: store.expedition.meta || {} },
   }));
   ipcMain.handle('seen:refresh', async () => { await refreshSeen(); return { count: mySeen.ids.length, sources: mySeen.sources, ids: mySeen.ids }; });
@@ -192,6 +208,10 @@ function registerIpc() {
     store.history.unshift({ at: Date.now(), mode: ['salon', 'expedition'].includes(summary.mode) ? summary.mode : 'solo', rounds: +summary.rounds || 0, correct: +summary.correct || 0, points: +summary.points || 0, rank: +summary.rank || 1, players: +summary.players || 1 });
     store.history.length = Math.min(store.history.length, 200);
     save('history');
+    if (!store.succes.counts) store.succes.counts = Succes.countsFromHistory(store.history.slice(1));
+    store.succes.counts = Succes.addGame(store.succes.counts, store.history[0]);
+    save('succes');
+    checkSucces();
   });
 
   ipcMain.handle('settings:set', (_e, patch) => {
@@ -242,6 +262,7 @@ function registerIpc() {
     rec.guesses = r.guesses.slice(0, Daily.TRIES).map(g => (g && g.skip ? { skip: true } : { text: String((g && g.text) || '').slice(0, 120), ok: !!(g && g.ok) }));
     rec.won = rec.guesses.some(g => g.ok);
     save('daily');
+    checkSucces();
     if (Daily.isDone(rec) && !rec.sent) {
       const acc = cloud.usable(account) ? account : await getAccount();
       const s = await cloud.dailySubmit(acc, day, rec.guesses.length, rec.won).catch(() => null);
@@ -264,6 +285,7 @@ function registerIpc() {
     if (json.length > 500000) return false;
     store.expedition = { run: data.run || null, meta: data.meta || {} };
     save('expedition');
+    checkSucces();
     return true;
   });
 
@@ -318,6 +340,7 @@ app.whenReady().then(async () => {
     save: (key = 'catalogue') => { if (key === 'catalogue') store.catalogue = catalogue.data; save(key); },
   });
   catalogue.group();
+  checkSucces(); // succès déjà mérités (parties d'avant cette version) et recopie pour le launcher
   registerIpc();
   ednid =ednidLink.bindElectron({ ipcMain, getWindow: () => win, nativeImage });
   ipcMain.handle('room:take-join', () => ednidLink.joinSecret(process.argv));

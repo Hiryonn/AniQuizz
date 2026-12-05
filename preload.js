@@ -50,4 +50,5 @@ contextBridge.exposeInMainWorld('api', {
   onSeen: fn => on('seen:changed', fn),
   onCommunity: fn => on('community:changed', fn),
   onJoin: fn => on('room:join', fn),
+  onSucces: fn => on('succes:unlocked', fn),
 });

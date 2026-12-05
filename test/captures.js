@@ -21,6 +21,10 @@ Module._load = function (req, ...rest) { return req === 'electron' ? patched : l
 
 const OUT = path.resolve(process.argv[process.argv.length - 1]);
 fs.mkdirSync(OUT, { recursive: true });
+// Succès : écrits dans un dossier de test, pas dans celui du vrai launcher
+process.env.EDNID_GAME_ID = 'aniquizz';
+process.env.EDNID_DATA_DIR = path.join(OUT, 'donnees-launcher');
+const launcherSucces = () => { try { return Object.keys(JSON.parse(fs.readFileSync(path.join(process.env.EDNID_DATA_DIR, 'succes.json'), 'utf8')).unlocked); } catch { return []; } };
 const wins = [];
 app.on('browser-window-created', (_e, w) => {
   w.webContents.setAudioMuted(true);
@@ -94,7 +98,9 @@ app.whenReady().then(async () => {
     await until(host, 'S.game.state.phase === "reveal"', 30000);
     await shot(host, '5-revelation-solo');
     await until(host, 'S.view === "end"', 120000, 1000);
+    await until(host, '!!document.querySelector(".succes-pop.show")', 5000).catch(() => console.log('pas de bannière de succès'));
     await shot(host, '6-fin-solo');
+    console.log('succès (launcher) après la partie solo :', JSON.stringify(launcherSucces()));
     await js(host, 'leaveGame()');
     await until(host, 'S.view === "home"', 20000);
 
@@ -147,6 +153,7 @@ app.whenReady().then(async () => {
     await sleep(600);
     await shot(host, '18-expedition-atout');
     console.log('expédition :', JSON.stringify(await js(host, '({ hp: X.run && X.run.hp, score: X.run && X.run.score, reward: X.run && X.run.reward, stats: X.run && X.run.stats })')));
+    console.log('succès (launcher) après l\'Expédition :', JSON.stringify(launcherSucces()));
     await js(host, 'xLeave()');
     await until(host, 'S.view === "home"', 20000);
     await shot(host, '19-accueil-apres');

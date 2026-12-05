@@ -1,0 +1,24 @@
+{
+  "name": "AniQuizz",
+  "author": "Ednid Factory",
+  "executable": "AniQuizz.exe",
+  "achievements": [
+    { "id": "premiere-partie", "name": "Lever de rideau", "description": "Terminer sa première partie (solo, salon ou Expédition).", "tier": "bronze" },
+    { "id": "habitue", "name": "Habitué des génériques", "description": "Terminer 25 parties.", "tier": "argent" },
+    { "id": "cent-bonnes", "name": "Cent génériques", "description": "Trouver 100 génériques au total.", "tier": "argent" },
+    { "id": "mille-bonnes", "name": "Encyclopédie musicale", "description": "Trouver 1 000 génériques au total.", "tier": "or" },
+    { "id": "sans-faute", "name": "Sans fausse note", "description": "Trouver tous les génériques d'une partie d'au moins 10 manches, en solo ou en salon.", "tier": "or" },
+    { "id": "premier-salon", "name": "Entre amis", "description": "Terminer une partie en salon.", "tier": "bronze" },
+    { "id": "victoire-salon", "name": "Premier du salon", "description": "Gagner une partie en salon, à deux joueurs ou plus.", "tier": "argent" },
+    { "id": "victoires-salon", "name": "Roi de la soirée", "description": "Gagner 10 parties en salon.", "tier": "or" },
+    { "id": "jour-trouve", "name": "Le générique du jour", "description": "Trouver le générique du jour.", "tier": "bronze" },
+    { "id": "jour-premier", "name": "Une seconde suffit", "description": "Trouver le générique du jour au premier essai, avec une seconde d'extrait.", "tier": "or" },
+    { "id": "serie-7", "name": "Une semaine en musique", "description": "Trouver le générique du jour 7 jours de suite.", "tier": "argent" },
+    { "id": "serie-30", "name": "Un mois en musique", "description": "Trouver le générique du jour 30 jours de suite.", "tier": "or" },
+    { "id": "exp-boss", "name": "Chasseur de boss", "description": "Vaincre le boss d'un étage de l'Expédition.", "tier": "bronze" },
+    { "id": "exp-etage3", "name": "La Grande Scène", "description": "Atteindre le troisième étage de l'Expédition.", "tier": "argent" },
+    { "id": "exp-victoire", "name": "Le Dernier Cour", "description": "Terminer l'Expédition en battant son dernier boss.", "tier": "or" },
+    { "id": "exp-trois-heros", "name": "Toute la troupe", "description": "Terminer l'Expédition avec le Barde, le Duelliste et le Gardien.", "tier": "or" },
+    { "id": "maestro", "name": "Maestro d'AniQuizz", "description": "Obtenir tous les autres succès.", "tier": "platine" }
+  ]
+}

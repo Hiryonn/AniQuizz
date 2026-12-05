@@ -500,6 +500,90 @@ test('expédition : boss vaincu, étage suivant', () => {
   assert.strictEqual(Exp.combatLevel(3, 'boss', 0.9), 'difficile');
 });
 
+/* ----------------------------------- Succès ----------------------------------- */
+const Succes = require('../src/succes');
+
+test('succès : manifeste lu par le launcher (format de cleanAchievements)', () => {
+  const m = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'ednid-game.json'), 'utf8'));
+  assert.strictEqual(m.name, 'AniQuizz');
+  assert.strictEqual(m.executable, 'AniQuizz.exe');
+  const ids = new Set();
+  for (const a of m.achievements) {
+    assert(/^[\w.-]{1,64}$/.test(a.id), a.id);
+    assert(!ids.has(a.id), 'doublon ' + a.id);
+    ids.add(a.id);
+    assert(a.name && a.name.length <= 80 && (a.description || '').length <= 200, a.id);
+    assert(['bronze', 'argent', 'or', 'platine'].includes(a.tier), a.id);
+  }
+  assert.strictEqual(m.achievements.filter(a => a.tier === 'platine').length, 1);
+  // chaque succès (hors platine) a sa règle
+  const all = Succes.earned({
+    counts: { games: 30, correct: 1200, salon: 12, salonWins: 11, perfect: 1 },
+    dailyDays: Object.fromEntries(Array.from({ length: 31 }, (_, i) => { const day = Daily.addDays('2026-12-05', i); return [day, { day, guesses: [{ text: 'x', ok: true }], won: true }]; })),
+    expedition: { run: null, meta: { wins: 3, bosses: 9, bestFloor: 4, heroWins: { barde: 1, duelliste: 1, gardien: 1 } } },
+  });
+  assert.deepStrictEqual(all.sort(), m.achievements.map(a => a.id).filter(id => id !== 'maestro').sort());
+});
+
+test('succès : parties, salon, générique du jour, Expédition', () => {
+  let c = Succes.countsFromHistory([]);
+  assert.deepStrictEqual(Succes.earned({ counts: c }), []);
+  c = Succes.addGame(c, { mode: 'solo', rounds: 10, correct: 10 });
+  c = Succes.addGame(c, { mode: 'salon', rounds: 15, correct: 4, rank: 1, players: 1 }); // seul dans le salon : pas une victoire
+  assert.deepStrictEqual(c, { games: 2, correct: 14, salon: 1, salonWins: 0, perfect: 1 });
+  c = Succes.addGame(c, { mode: 'salon', rounds: 15, correct: 9, rank: 1, players: 3 });
+  c = Succes.addGame(c, { mode: 'expedition', rounds: 8, correct: 8 }); // l'Expédition ne compte pas pour « Sans fausse note »
+  assert.strictEqual(c.perfect, 1);
+  assert.deepStrictEqual(Succes.earned({ counts: c }).sort(), ['premier-salon', 'premiere-partie', 'sans-faute', 'victoire-salon']);
+  // générique du jour : trouvé au 2e essai, puis 7 jours de suite dont un au premier essai
+  const days = {};
+  for (let i = 0; i < 7; i++) {
+    const day = Daily.addDays('2026-12-05', i);
+    days[day] = { day, guesses: i === 3 ? [{ text: 'a', ok: true }] : [{ skip: true }, { text: 'a', ok: true }], won: true };
+  }
+  assert.deepStrictEqual(Succes.earned({ dailyDays: days }).sort(), ['jour-premier', 'jour-trouve', 'serie-7']);
+  // Expédition : boss battu pendant la partie en cours, puis 3e étage
+  const run = Exp.newRun('barde', 42);
+  run.stats.bosses = 1;
+  assert.deepStrictEqual(Succes.earned({ expedition: { run, meta: {} } }), ['exp-boss']);
+  run.floor = 3;
+  assert.deepStrictEqual(Succes.earned({ expedition: { run, meta: {} } }), ['exp-boss', 'exp-etage3']);
+  run.over = true; run.won = true; run.stats.bosses = 3;
+  let meta = Exp.finish({}, run);
+  assert.deepStrictEqual(meta.heroWins, { barde: 1 });
+  assert.strictEqual(meta.bosses, 3);
+  assert(!Succes.earned({ expedition: { run: null, meta } }).includes('exp-trois-heros'));
+  for (const h of ['duelliste', 'gardien']) meta = Exp.finish(meta, { ...Exp.newRun(h, 7), won: true, over: true });
+  assert(Succes.earned({ expedition: { run: null, meta } }).includes('exp-trois-heros'));
+});
+
+test('succès : déblocage une fois, platine, recopie pour le launcher', () => {
+  const unlocked = {};
+  const ctx = { counts: { games: 1 } };
+  const fresh = Succes.update(unlocked, ctx, new Date('2026-12-05T10:00:00Z'));
+  assert.deepStrictEqual(fresh.map(a => a.name), ['Lever de rideau']);
+  assert.strictEqual(unlocked['premiere-partie'], '2026-12-05T10:00:00.000Z');
+  assert.deepStrictEqual(Succes.update(unlocked, ctx), []); // déjà débloqué
+  // platine quand tout le reste est là
+  for (const a of Succes.DEFS) if (a.id !== 'maestro') unlocked[a.id] = '2026-12-05T10:00:00.000Z';
+  assert.deepStrictEqual(Succes.update(unlocked, ctx).map(a => a.id), ['maestro']);
+  // dossier du launcher : celui donné au lancement, sinon le sien s'il existe
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'aq-succes-'));
+  assert.strictEqual(Succes.launcherDir({ EDNID_DATA_DIR: 'X', EDNID_GAME_ID: 'aniquizz' }, tmp), 'X');
+  assert.strictEqual(Succes.launcherDir({}, tmp), null);
+  fs.mkdirSync(path.join(tmp, 'Ednid Factory', 'donnees-jeux'), { recursive: true });
+  const dir = Succes.launcherDir({}, tmp);
+  assert.strictEqual(dir, path.join(tmp, 'Ednid Factory', 'donnees-jeux', 'aniquizz'));
+  // le fichier du launcher garde ce qu'il avait (format tableau du SDK accepté) et reçoit le reste
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'succes.json'), JSON.stringify({ unlocked: ['autre'] }));
+  assert(Succes.mirror(dir, { 'premiere-partie': '2026-12-05T10:00:00.000Z' }));
+  const back = JSON.parse(fs.readFileSync(path.join(dir, 'succes.json'), 'utf8'));
+  assert.deepStrictEqual(Object.keys(back.unlocked).sort(), ['autre', 'premiere-partie']);
+  assert.strictEqual(back.unlocked['premiere-partie'], '2026-12-05T10:00:00.000Z');
+  fs.rmSync(tmp, { recursive: true, force: true });
+});
+
 (async () => {
   for (const t of tests) {
     try {

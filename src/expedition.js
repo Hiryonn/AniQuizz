@@ -291,9 +291,13 @@ function progress(run) {
 
 // Mise à jour des records et des déblocages en fin de partie
 function finish(meta, run) {
-  const m = { bestScore: 0, bestFloor: 1, runs: 0, wins: 0, ...(meta || {}) };
+  const m = { bestScore: 0, bestFloor: 1, runs: 0, wins: 0, bosses: 0, ...(meta || {}) };
   m.runs++;
-  if (run.won) m.wins++;
+  m.bosses += (run.stats && run.stats.bosses) || 0;
+  if (run.won) {
+    m.wins++;
+    m.heroWins = { ...(m.heroWins || {}), [run.hero]: ((m.heroWins || {})[run.hero] || 0) + 1 };
+  }
   m.bestScore = Math.max(m.bestScore, run.score);
   m.bestFloor = Math.max(m.bestFloor, run.won ? FLOORS + 1 : run.floor);
   return m;

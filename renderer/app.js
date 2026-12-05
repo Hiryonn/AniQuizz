@@ -33,6 +33,25 @@ function toast(msg, ms = 3200) {
   toast.t = setTimeout(() => t.classList.add('hidden'), ms);
 }
 
+// Succès débloqué : petite bannière, l'une après l'autre
+const TIERS = { bronze: 'Bronze', argent: 'Argent', or: 'Or', platine: 'Platine' };
+function showSucces(a) {
+  showSucces.queue = (showSucces.queue || []).concat(a);
+  if (showSucces.busy) return;
+  const next = () => {
+    const x = showSucces.queue.shift();
+    if (!x) { showSucces.busy = false; return; }
+    showSucces.busy = true;
+    const el = document.createElement('div');
+    el.className = 'succes-pop tier-' + (TIERS[x.tier] ? x.tier : 'bronze');
+    el.innerHTML = `<div class="succes-medal">🏆</div><div><div class="succes-kicker">Succès débloqué · ${esc(TIERS[x.tier] || 'Bronze')}</div><div class="succes-name">${esc(x.name)}</div><div class="succes-desc">${esc(x.description || '')}</div></div>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+    setTimeout(() => { el.classList.remove('show'); setTimeout(() => { el.remove(); next(); }, 400); }, 4200);
+  };
+  next();
+}
+
 function avatarHtml(name, url, key) {
   let h = 0;
   for (const c of String(key || name)) h = (h * 31 + c.charCodeAt(0)) % 360;
@@ -677,6 +696,7 @@ async function init() {
   // « Rejoindre » cliqué sur l'activité d'un ami dans le launcher
   const code = await api.takeJoin();
   if (code && /^[A-Z0-9]{6}$/.test(code) && canSalon()) joinRoom(code);
+  api.onSucces(showSucces);
   api.onJoin(c => { if (/^[A-Z0-9]{6}$/.test(c) && canSalon() && !S.game) joinRoom(c); });
 }
 
