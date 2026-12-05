@@ -25,6 +25,8 @@ async function openExpedition() {
   X.meta = (d && d.meta) || {};
   X.ended = null;
   X.seen = await api.seenIds();
+  X.avatar = await window.equippedArt(34).catch(() => '');
+  X.avatarBig = await window.equippedArt(120).catch(() => '');
   setPresence({ details: 'Expédition', state: X.run ? `Étage ${X.run.floor} sur ${Exp.FLOORS}` : 'Prépare son équipe' });
   xRender();
 }
@@ -52,7 +54,7 @@ function xHub() {
     </section>
     <div class="cols" style="grid-template-columns:1.5fr 1fr">
       <div class="card">
-        <h2>Choisis ton héros</h2>
+        <div class="exp-who"><span>${X.avatarBig || ''}</span><div><h2 style="margin:0 0 4px">Choisis ton héros</h2><div class="muted small">Ton personnage part avec le rôle choisi. Change sa tenue dans la <button class="link" id="toWr">garde-robe</button>.</div></div></div>
         <div class="heroes">${Object.entries(Exp.HEROES).map(([id, h]) => {
           const ok = unlocked.includes(id);
           return `<button class="hero-card ${id === X.hero ? 'on' : ''} ${ok ? '' : 'locked'}" data-id="${id}" ${ok ? '' : 'disabled'}>
@@ -80,6 +82,7 @@ function xHub() {
   </div>`;
   view.querySelectorAll('.hero-card:not(.locked)').forEach(b => { b.onclick = () => { X.hero = b.dataset.id; xHub(); }; });
   $('#back').onclick = xLeave;
+  $('#toWr').onclick = () => { S.onLeave = null; window.openWardrobe(); };
   $('#go').onclick = async () => {
     X.run = Exp.newRun(X.hero, Date.now());
     await xSave();
@@ -93,7 +96,7 @@ function xBar() {
   const r = X.run;
   const h = Exp.HEROES[r.hero];
   return `<div class="exp-bar">
-    <span class="big">${h.icon}</span>
+    <span class="exp-avatar">${X.avatar || ''}</span><span class="big">${h.icon}</span>
     <div class="hpwrap"><div class="muted small">${esc(h.name)} · ${r.hp} / ${r.maxHp} PV</div><div class="hp"><i style="width:${(r.hp / r.maxHp) * 100}%"></i></div></div>
     <div class="relics">${r.relics.map(id => `<span class="relic" title="${esc(Exp.RELICS[id].name)} : ${esc(Exp.RELICS[id].desc)}">${Exp.RELICS[id].icon}</span>`).join('') || '<span class="muted small">Aucun atout</span>'}</div>
     <span class="grow"></span>
@@ -331,7 +334,7 @@ async function xFinish() {
   X.ended = { run: X.run, newHeroes: after.filter(h => !before.includes(h)), record: X.run.score >= X.meta.bestScore && X.run.score > 0 };
   X.run = null;
   await xSave();
-  api.finished({ mode: 'expedition', rounds: X.ended.run.stats.answered, correct: X.ended.run.stats.correct, points: X.ended.run.score, rank: 1, players: 1 });
+  api.finished({ mode: 'expedition', rounds: X.ended.run.stats.answered, correct: X.ended.run.stats.correct, points: X.ended.run.score, rank: 1, players: 1 }).then(r => window.notesToast(r));
   xRender();
 }
 

@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const Daily = require('./daily');
+const Wardrobe = require('./wardrobe');
 
 // ednid-game.json : à la racine du dépôt, et dans l'appli construite à côté d'AniQuizz.exe
 // (copié par « extraFiles », hors de app.asar)
@@ -52,6 +53,9 @@ function earned(ctx) {
   const run = exp.run || null;
   const bosses = (+meta.bosses || 0) + (run && run.stats ? +run.stats.bosses || 0 : 0);
   const floor = Math.max(+meta.bestFloor || 1, run ? +run.floor || 1 : 1);
+  const owned = new Set(((ctx && ctx.wardrobe) || {}).owned || []);
+  const free = new Set(Wardrobe.freeItems());
+  const fullChar = Object.entries(Wardrobe.CHARACTERS).some(([c, ch]) => Object.entries(ch.outfits).every(([o, of]) => of.colors.every(co => owned.has(Wardrobe.key(c, o, co.id)))));
   const heroWins = Object.keys(meta.heroWins || {}).filter(h => meta.heroWins[h] > 0);
   const ok = {
     'premiere-partie': c.games >= 1,
@@ -69,6 +73,8 @@ function earned(ctx) {
     'exp-boss': bosses >= 1,
     'exp-etage3': floor >= 3,
     'exp-victoire': (+meta.wins || 0) >= 1 || !!(run && run.won),
+    'premier-achat': [...owned].some(k => !free.has(k)),
+    'garde-robe': fullChar,
     'exp-trois-heros': ['barde', 'duelliste', 'gardien'].every(h => heroWins.includes(h)),
   };
   return DEFS.map(a => a.id).filter(id => ok[id]);

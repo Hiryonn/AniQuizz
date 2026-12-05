@@ -157,6 +157,23 @@ app.whenReady().then(async () => {
     await js(host, 'xLeave()');
     await until(host, 'S.view === "home"', 20000);
     await shot(host, '19-accueil-apres');
+    // Garde-robe : notes gagnées par les parties ci-dessus, achat d'un coloris puis de la tenue Street
+    console.log('notes :', JSON.stringify(await js(host, 'api.wardrobeGet().then(w => ({ points: w.points, earned: w.earned, owned: w.owned }))')));
+    await js(host, 'openWardrobe()');
+    await until(host, '!!document.querySelector(".wr-stage")', 10000);
+    await shot(host, '20-garde-robe');
+    await js(host, 'document.querySelector(\'.wr-color[data-outfit="street"][data-color="graffiti"]\').click()');
+    await shot(host, '21-garde-robe-apercu');
+    const cheap = await js(host, `(async () => { const w = await api.wardrobeGet(); const k = ['hibiki/standard/nuit', 'hibiki/street/asphalte'].find(k => !w.owned.includes(k)); return k ? { k, r: await api.wardrobeBuy(k).then(r => r.ok || r.error) } : 'déjà tout'; })()`);
+    console.log('achat :', JSON.stringify(cheap));
+    await js(host, 'openWardrobe()');
+    await sleep(600);
+    await shot(host, '22-garde-robe-achat');
+    await js(host, 'openExpedition()');
+    await until(host, '!!document.querySelector(".exp-who, .exp-avatar")', 20000);
+    await shot(host, '23-expedition-personnage');
+    await js(host, 'xLeave()');
+    await until(host, 'S.view === "home"', 20000);
 
     if (process.env.AQ_SUPABASE_URL) {
       // Salon : une deuxième fenêtre joue l'invité

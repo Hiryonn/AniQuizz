@@ -39,6 +39,9 @@ contextBridge.exposeInMainWorld('api', {
   copy: text => call('clipboard:write', text),
   expGet: () => call('exp:get'),
   expSave: data => call('exp:save', data),
+  wardrobeGet: () => call('wardrobe:get'),
+  wardrobeBuy: k => call('wardrobe:buy', k),
+  wardrobeEquip: k => call('wardrobe:equip', k),
 
   setSettings: patch => call('settings:set', patch),
   supabase: () => call('supabase:config'),

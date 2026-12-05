@@ -255,6 +255,7 @@ async function guess(text) {
   r.won = r.guesses.some(g => g.ok);
   const st = await api.dailySave(r);
   if (st) d.stats = st;
+  if (st && st.gained) window.notesToast(st);
   if (!ok && text) toast(`« ${text} » : ce n'est pas ça.`, 2200);
   renderDaily();
   if (Daily.isDone(r)) {

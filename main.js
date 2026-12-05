@@ -11,6 +11,7 @@ const seen = require('./src/seen');
 const Q = require('./src/quiz');
 const Daily = require('./src/daily');
 const Succes = require('./src/succes');
+const Wardrobe = require('./src/wardrobe');
 const { Catalogue } = require('./src/catalogue');
 
 let win = null;
@@ -30,8 +31,9 @@ const store = {
   daily: { days: {} }, // générique du jour : 'AAAA-MM-JJ' -> { day, guesses, won, done, animeId, slug }
   expedition: { run: null, meta: {} }, // partie d'Expédition en cours, records et déblocages
   succes: { unlocked: {}, counts: null }, // succès débloqués (id -> date) et compteurs cumulés
+  wardrobe: {}, // garde-robe : notes, tenues et coloris achetés, personnage choisi
 };
-const FILES = { settings: 'settings.json', catalogue: 'catalogue.json', reported: 'reported.json', translations: 'translations.json', history: 'history.json', daily: 'daily.json', expedition: 'expedition.json', succes: 'succes.json' };
+const FILES = { settings: 'settings.json', catalogue: 'catalogue.json', reported: 'reported.json', translations: 'translations.json', history: 'history.json', daily: 'daily.json', expedition: 'expedition.json', succes: 'succes.json', wardrobe: 'garde-robe.json' };
 
 /* --------------------------------- Stockage --------------------------------- */
 function loadAll() {
@@ -41,6 +43,7 @@ function loadAll() {
       store[key] = Array.isArray(store[key]) ? (Array.isArray(v) ? v : []) : { ...store[key], ...v };
     } catch { /* premier lancement */ }
   }
+  store.wardrobe = Wardrobe.normalize(store.wardrobe);
   store.settings.last = { rounds: 15, duration: 20, types: 'both', difficulty: 'melange', discovery: 0.2, ...(store.settings.last || {}) };
 }
 const timers = {};
@@ -150,13 +153,31 @@ function msToNextDay() {
   return Math.round(hi);
 }
 
+/* ---------------------------------- Garde-robe ---------------------------------- */
+// Illustrations présentes dans assets/personnages (sinon la page dessine une silhouette)
+let artCache = null;
+function wardrobeArt() {
+  if (artCache) return artCache;
+  artCache = {};
+  for (const [c, ch] of Object.entries(Wardrobe.CHARACTERS)) {
+    for (const [o, of] of Object.entries(ch.outfits)) {
+      for (const co of of.colors) {
+        const k = Wardrobe.key(c, o, co.id);
+        const rel = Wardrobe.imagePaths(k).find(p => fs.existsSync(path.join(__dirname, p)));
+        if (rel) artCache[k] = '../' + rel;
+      }
+    }
+  }
+  return artCache;
+}
+
 /* ------------------------------------ Succès ------------------------------------ */
 // Déclarés dans ednid-game.json ; le launcher lit ceux qui sont débloqués dans son succes.json.
 function checkSucces() {
   const s = store.succes;
   if (!s.unlocked || typeof s.unlocked !== 'object') s.unlocked = {};
   if (!s.counts) s.counts = Succes.countsFromHistory(store.history);
-  const fresh = Succes.update(s.unlocked, { counts: s.counts, dailyDays: store.daily.days, expedition: store.expedition });
+  const fresh = Succes.update(s.unlocked, { counts: s.counts, dailyDays: store.daily.days, expedition: store.expedition, wardrobe: store.wardrobe });
   if (fresh.length) save('succes');
   Succes.mirror(Succes.launcherDir(), s.unlocked);
   for (const a of fresh) send('succes:unlocked', { id: a.id, name: a.name, description: a.description, tier: a.tier });
@@ -181,6 +202,7 @@ function registerIpc() {
       const st = Daily.stats(store.daily.days, day);
       return { day, number: Daily.dayNumber(day), done: Daily.isDone(r), won: !!(r && r.won), tries: r && r.guesses ? r.guesses.length : 0, streak: st.streak };
     })(),
+    wardrobe: { points: store.wardrobe.points, equipped: store.wardrobe.equipped, owned: store.wardrobe.owned.length },
     succes: { unlocked: Object.keys(store.succes.unlocked || {}).length, total: Succes.DEFS.length },
     expedition: { inRun: !!(store.expedition.run && !store.expedition.run.over), floor: store.expedition.run ? store.expedition.run.floor : 0, best: store.expedition.meta || {} },
   }));
@@ -211,7 +233,10 @@ function registerIpc() {
     if (!store.succes.counts) store.succes.counts = Succes.countsFromHistory(store.history.slice(1));
     store.succes.counts = Succes.addGame(store.succes.counts, store.history[0]);
     save('succes');
+    const gained = Wardrobe.add(store.wardrobe, Wardrobe.gainForGame(store.history[0]));
+    save('wardrobe');
     checkSucces();
+    return { gained, points: store.wardrobe.points };
   });
 
   ipcMain.handle('settings:set', (_e, patch) => {
@@ -262,13 +287,19 @@ function registerIpc() {
     rec.guesses = r.guesses.slice(0, Daily.TRIES).map(g => (g && g.skip ? { skip: true } : { text: String((g && g.text) || '').slice(0, 120), ok: !!(g && g.ok) }));
     rec.won = rec.guesses.some(g => g.ok);
     save('daily');
+    let gained = 0;
+    if (Daily.isDone(rec) && !store.wardrobe.daily[day]) {
+      gained = Wardrobe.add(store.wardrobe, Wardrobe.gainForDaily(rec.won, rec.guesses.length));
+      store.wardrobe.daily = { [day]: gained }; // seul le jour en cours compte
+      save('wardrobe');
+    }
     checkSucces();
     if (Daily.isDone(rec) && !rec.sent) {
       const acc = cloud.usable(account) ? account : await getAccount();
       const s = await cloud.dailySubmit(acc, day, rec.guesses.length, rec.won).catch(() => null);
       if (s && s.ok) { rec.sent = true; save('daily'); }
     }
-    return Daily.stats(store.daily.days, day);
+    return { ...Daily.stats(store.daily.days, day), gained, points: store.wardrobe.points };
   });
   ipcMain.handle('daily:board', async () => {
     const acc = cloud.usable(account) ? account : await getAccount();
@@ -287,6 +318,19 @@ function registerIpc() {
     save('expedition');
     checkSucces();
     return true;
+  });
+
+  /* --------------------------------- Garde-robe --------------------------------- */
+  ipcMain.handle('wardrobe:get', () => ({ ...store.wardrobe, art: wardrobeArt() }));
+  ipcMain.handle('wardrobe:buy', (_e, k) => {
+    const r = Wardrobe.buy(store.wardrobe, String(k || ''));
+    if (r.ok) { Wardrobe.equip(store.wardrobe, k); save('wardrobe'); checkSucces(); }
+    return { ...r, wardrobe: store.wardrobe };
+  });
+  ipcMain.handle('wardrobe:equip', (_e, k) => {
+    const ok = Wardrobe.equip(store.wardrobe, String(k || ''));
+    if (ok) save('wardrobe');
+    return { ok, wardrobe: store.wardrobe };
   });
 
   ipcMain.handle('open:external', (_e, url) => {

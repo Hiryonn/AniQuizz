@@ -502,6 +502,50 @@ test('expédition : boss vaincu, étage suivant', () => {
 
 /* ----------------------------------- Succès ----------------------------------- */
 const Succes = require('../src/succes');
+const Wardrobe = require('../src/wardrobe');
+
+test('garde-robe : tenue de base offerte, achats, coloris, notes', () => {
+  const w = Wardrobe.normalize({});
+  assert.deepStrictEqual(w.owned, ['hibiki/standard/scene']);
+  assert.deepStrictEqual(w.equipped, { char: 'hibiki', outfit: 'standard', color: 'scene' });
+  assert.strictEqual(w.points, 0);
+  // notes : solo, salon gagné, Expédition, générique du jour
+  assert.strictEqual(Wardrobe.gainForGame({ mode: 'solo', rounds: 15, correct: 10 }), 25);
+  assert.strictEqual(Wardrobe.gainForGame({ mode: 'salon', rounds: 15, correct: 10, rank: 1, players: 3 }), 35);
+  assert.strictEqual(Wardrobe.gainForGame({ mode: 'salon', rounds: 15, correct: 10, rank: 1, players: 1 }), 25);
+  assert.strictEqual(Wardrobe.gainForGame({ mode: 'expedition', points: 1250 }), 67);
+  assert.strictEqual(Wardrobe.gainForDaily(true, 1), 30);
+  assert.strictEqual(Wardrobe.gainForDaily(true, 6), 15);
+  assert.strictEqual(Wardrobe.gainForDaily(false, 6), 5);
+  // achats : pas assez de notes, puis coloris, puis tenue Street avant ses coloris
+  assert.match(Wardrobe.cannotBuy(w, 'hibiki/standard/nuit'), /manque 150 notes/);
+  Wardrobe.add(w, 700);
+  assert.strictEqual(w.earned, 700);
+  assert.deepStrictEqual(Wardrobe.buy(w, 'hibiki/standard/nuit'), { ok: true, price: 150 });
+  assert.strictEqual(w.points, 550);
+  assert.strictEqual(Wardrobe.buy(w, 'hibiki/standard/nuit').error, 'Déjà à toi.');
+  assert.match(Wardrobe.buy(w, 'hibiki/street/cyan').error, /d'abord la tenue Street/);
+  assert.deepStrictEqual(Wardrobe.buy(w, 'hibiki/street/asphalte'), { ok: true, price: 400 });
+  assert(Wardrobe.buy(w, 'hibiki/street/cyan').error.includes('manque 50'));
+  assert.strictEqual(w.points, 150);
+  assert(!Wardrobe.equip(w, 'hibiki/street/cyan')); // pas à toi
+  assert(Wardrobe.equip(w, 'hibiki/street/asphalte'));
+  assert.deepStrictEqual(w.equipped, { char: 'hibiki', outfit: 'street', color: 'asphalte' });
+  // sauvegarde relue : articles inconnus retirés, tenue portée gardée
+  const back = Wardrobe.normalize(JSON.parse(JSON.stringify({ ...w, owned: [...w.owned, 'hibiki/pirate/rouge'] })));
+  assert.deepStrictEqual(back.owned.sort(), ['hibiki/standard/nuit', 'hibiki/standard/scene', 'hibiki/street/asphalte']);
+  assert.deepStrictEqual(back.equipped, w.equipped);
+  assert.deepStrictEqual(Wardrobe.normalize({ equipped: { char: 'hibiki', outfit: 'street', color: 'minuit' } }).equipped, Wardrobe.FIRST);
+  // silhouette dessinée pour chaque article, et emplacement des illustrations
+  for (const [o, x] of Object.entries(Wardrobe.CHARACTERS.hibiki.outfits)) for (const co of x.colors) {
+    const svg = Wardrobe.svg(Wardrobe.key('hibiki', o, co.id));
+    assert(svg.startsWith('<svg') && svg.includes(co.main), co.id);
+  }
+  assert.deepStrictEqual(Wardrobe.imagePaths('hibiki/street/cyan'), ['assets/personnages/hibiki/street/cyan.png', 'assets/personnages/hibiki/street/cyan.webp']);
+  // succès de la garde-robe
+  assert.deepStrictEqual(Succes.earned({ wardrobe: Wardrobe.normalize({}) }), []);
+  assert.deepStrictEqual(Succes.earned({ wardrobe: w }), ['premier-achat']);
+});
 
 test('succès : manifeste lu par le launcher (format de cleanAchievements)', () => {
   const m = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'ednid-game.json'), 'utf8'));
@@ -521,6 +565,7 @@ test('succès : manifeste lu par le launcher (format de cleanAchievements)', () 
     counts: { games: 30, correct: 1200, salon: 12, salonWins: 11, perfect: 1 },
     dailyDays: Object.fromEntries(Array.from({ length: 31 }, (_, i) => { const day = Daily.addDays('2026-12-05', i); return [day, { day, guesses: [{ text: 'x', ok: true }], won: true }]; })),
     expedition: { run: null, meta: { wins: 3, bosses: 9, bestFloor: 4, heroWins: { barde: 1, duelliste: 1, gardien: 1 } } },
+    wardrobe: { owned: Object.entries(Wardrobe.CHARACTERS.hibiki.outfits).flatMap(([o, x]) => x.colors.map(co => Wardrobe.key('hibiki', o, co.id))) },
   });
   assert.deepStrictEqual(all.sort(), m.achievements.map(a => a.id).filter(id => id !== 'maestro').sort());
 });

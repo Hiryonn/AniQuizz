@@ -19,6 +19,8 @@
     { "id": "exp-etage3", "name": "La Grande Scène", "description": "Atteindre le troisième étage de l'Expédition.", "tier": "argent" },
     { "id": "exp-victoire", "name": "Le Dernier Cour", "description": "Terminer l'Expédition en battant son dernier boss.", "tier": "or" },
     { "id": "exp-trois-heros", "name": "Toute la troupe", "description": "Terminer l'Expédition avec le Barde, le Duelliste et le Gardien.", "tier": "or" },
+    { "id": "premier-achat", "name": "Nouveau look", "description": "Acheter une tenue ou un coloris dans la garde-robe.", "tier": "bronze" },
+    { "id": "garde-robe", "name": "Garde-robe complète", "description": "Posséder toutes les tenues et tous les coloris d'un personnage.", "tier": "or" },
     { "id": "maestro", "name": "Maestro d'AniQuizz", "description": "Obtenir tous les autres succès.", "tier": "platine" }
   ]
 }

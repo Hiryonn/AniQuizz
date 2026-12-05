@@ -173,6 +173,12 @@ function renderHome() {
         <p>${st.expedition.inRun ? `Expédition en cours : étage ${st.expedition.floor} sur 3. Reprends là où tu t'étais arrêté.` : 'Aventure solo en trois étages : bats les ennemis à coups de génériques, gagne des atouts, affronte les boss.'}${st.expedition.best && st.expedition.best.bestScore ? ` <b>Record : ${st.expedition.best.bestScore} pts</b>` : ''}</p></div>
       </button>
     </div>
+    <button class="card wr-card" id="goWardrobe">
+      <span class="wr-card-art" id="homeAvatar"></span>
+      <div><h3>Garde-robe</h3><p class="muted">Habille ton personnage : tenues et coloris s'achètent avec les notes gagnées en jouant.</p></div>
+      <span class="grow"></span>
+      <div class="wallet">🎵 <b>${(st.wardrobe && st.wardrobe.points) || 0}</b> notes</div>
+    </button>
     <div class="cols">
       <div class="card">
         <h2>Catalogue</h2>
@@ -189,6 +195,8 @@ function renderHome() {
   $('#goSolo').onclick = () => renderSetup('solo');
   $('#goDaily').onclick = () => window.openDaily();
   $('#goExp').onclick = () => window.openExpedition();
+  $('#goWardrobe').onclick = () => window.openWardrobe();
+  if (window.equippedArt) window.equippedArt(64).then(h => { const a = $('#homeAvatar'); if (a) a.innerHTML = h; }).catch(() => {});
   $('#goCreate').onclick = () => canSalon() && createRoom();
   const code = $('#joinCode');
   if (code) {
@@ -321,7 +329,7 @@ function attachGame(game) {
     fadeOut();
     const mine = standings.findIndex(x => x.uid === game.me.uid);
     const s = standings[mine];
-    if (s) api.finished({ mode: game.mode, rounds: game.state.history.length, correct: s.correct, points: s.points, rank: mine + 1, players: standings.length });
+    if (s) api.finished({ mode: game.mode, rounds: game.state.history.length, correct: s.correct, points: s.points, rank: mine + 1, players: standings.length }).then(r => window.notesToast && window.notesToast(r));
   });
 }
 
