@@ -53,6 +53,25 @@
     },
   };
 
+  // Tous les personnages d'AnimeMusicQuiz (src/personnages.js, généré) : les réglages ci-dessus
+  // (Hibiki Standard et Street) passent devant ; leurs coloris gardent leurs prix.
+  const EXTRA = (typeof window !== 'undefined' && window.AQ_PERSONNAGES) || (typeof require === 'function' ? require('./personnages') : {});
+  for (const [c, x] of Object.entries(EXTRA)) {
+    const mine = CHARACTERS[c];
+    if (!mine) { CHARACTERS[c] = x; continue; }
+    const outfits = {};
+    for (const [o, gen] of Object.entries(x.outfits)) {
+      const own = mine.outfits[o];
+      if (!own) { outfits[o] = gen; continue; }
+      const byId = Object.fromEntries(own.colors.map(co => [co.id, co]));
+      const colors = gen.colors.map(co => byId[co.id] || co);
+      for (const co of own.colors) if (!colors.includes(co)) colors.push(co);
+      outfits[o] = { ...gen, ...own, colors };
+    }
+    for (const [o, own] of Object.entries(mine.outfits)) if (!outfits[o]) outfits[o] = own;
+    CHARACTERS[c] = { ...x, ...mine, outfits };
+  }
+
   /* ------------------------------- Expédition : stats ------------------------------- */
   // Chaque tenue (pas chaque coloris) a son profil de combat, dans « combat » ci-dessus :
   //   con : Constitution = PV max
@@ -78,6 +97,34 @@
     Sports: 'Sport', Supernatural: 'Surnaturel', Thriller: 'Thriller',
   };
   const genreName = g => GENRES[g] || g;
+
+  /* ------------------------------------ Niveaux ------------------------------------ */
+  // Chaque personnage gagne de l'expérience en Expédition (toutes tenues confondues), niveau 50 au plus.
+  // Chaque niveau au-dessus du premier : +1,5 % de Constitution et d'Attaque.
+  const LEVEL_MAX = 50;
+  const LEVEL_BONUS = 0.015;
+  const xpStep = level => 60 + 25 * (level - 1); // XP pour passer du niveau « level » au suivant
+  function levelOf(xp) {
+    let level = 1, left = Math.max(0, Math.floor(+xp || 0));
+    while (level < LEVEL_MAX && left >= xpStep(level)) { left -= xpStep(level); level++; }
+    return { level, into: level >= LEVEL_MAX ? 0 : left, need: level >= LEVEL_MAX ? 0 : xpStep(level), max: level >= LEVEL_MAX };
+  }
+  const charLevel = (w, c) => levelOf(w && w.levels ? w.levels[c] : 0).level;
+  /** Ajoute de l'XP à un personnage. Renvoie { char, gained, before, after }. */
+  function addXp(w, c, n) {
+    if (!CHARACTERS[c]) return null;
+    w.levels = w.levels || {};
+    const before = levelOf(w.levels[c]).level;
+    const cap = Array.from({ length: LEVEL_MAX - 1 }, (_, i) => xpStep(i + 1)).reduce((a, b) => a + b, 0);
+    const gained = Math.max(0, Math.floor(n || 0));
+    w.levels[c] = Math.min(cap, (w.levels[c] || 0) + gained);
+    return { char: c, gained, before, after: levelOf(w.levels[c]).level };
+  }
+  // XP d'une expédition pour chaque personnage de l'équipe du joueur
+  function xpForExpedition(run) {
+    const st = (run && run.stats) || {};
+    return 50 + Math.floor(Math.max(0, +run.score || 0) / 4) + 25 * (+st.bosses || 0) + (run.won ? 150 : 0);
+  }
 
   const key = (c, o, k) => `${c}/${o}/${k}`;
   // Coloris renommés : les achats restent valables.
@@ -123,7 +170,10 @@
     for (const k of freeItems()) owned.add(k);
     const ek = s.equipped ? migrate(key(s.equipped.char, s.equipped.outfit, s.equipped.color)) : '';
     const eq = item(ek) && owned.has(ek) ? split(ek) : { ...FIRST };
+    const levels = {};
+    if (s.levels && typeof s.levels === 'object') for (const [c, xp] of Object.entries(s.levels)) if (CHARACTERS[c] && +xp > 0) levels[c] = Math.floor(+xp);
     return {
+      levels,
       points: Math.max(0, Math.floor(+s.points || 0)),
       earned: Math.max(0, Math.floor(+s.earned || 0)),
       owned: [...owned],
@@ -171,13 +221,18 @@
   function add(w, n) { n = Math.max(0, Math.floor(n || 0)); w.points += n; w.earned += n; return n; }
 
   // Profil de combat de la tenue d'un article (copie : l'Expédition le garde dans sa sauvegarde)
-  function profile(k) {
+  // level : niveau du personnage (1 par défaut) ; Constitution et Attaque montent avec lui
+  function profile(k, level = 1) {
     const it = item(migrate(k)) || item(key(FIRST.char, FIRST.outfit, FIRST.color));
     const cb = it.of.combat || {};
+    const lv = Math.max(1, Math.min(LEVEL_MAX, Math.floor(+level || 1)));
+    const m = 1 + LEVEL_BONUS * (lv - 1);
     return {
       key: key(it.char, it.outfit, it.color),
+      char: it.char,
+      level: lv,
       name: `${it.ch.name} · ${it.of.name}`,
-      con: +cb.con || 100, def: +cb.def || 0, atk: +cb.atk || 25, rap: +cb.rap || 0, pre: +cb.pre || 0,
+      con: Math.round((+cb.con || 100) * m), def: +cb.def || 0, atk: Math.round((+cb.atk || 25) * m * 10) / 10, rap: +cb.rap || 0, pre: +cb.pre || 0,
       forts: (cb.forts || []).slice(), faibles: (cb.faibles || []).slice(),
       ultime: cb.ultime ? JSON.parse(JSON.stringify(cb.ultime)) : null,
     };
@@ -232,5 +287,5 @@
     </svg>`;
   }
 
-  module.exports = { CHARACTERS, FIRST, STATS, GENRES, genreName, key, split, item, freeItems, normalize, cannotBuy, buy, equip, gainForGame, gainForDaily, add, profile, imagePaths, svg };
+  module.exports = { LEVEL_MAX, LEVEL_BONUS, xpStep, levelOf, charLevel, addXp, xpForExpedition, CHARACTERS, FIRST, STATS, GENRES, genreName, key, split, item, freeItems, normalize, cannotBuy, buy, equip, gainForGame, gainForDaily, add, profile, imagePaths, svg };
 })();

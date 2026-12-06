@@ -1,0 +1,442 @@
+// Moteur d'une Expédition, le même seul et en room (comme le donjon du Nexus d'AnimeMusicQuiz).
+// L'hôte garde la partie (src/expedition.js) : il tire les extraits, juge les réponses, résout les
+// tours et envoie l'état à tout le monde. Seul, les messages restent sur le PC (LocalRoom) ;
+// en room, ils passent par Supabase Realtime, 4 joueurs au plus, un héros chacun.
+//
+//   const g = new ExpRoom({ room, me: { uid, name, avatar }, host, api, seen, mode: 'solo' | 'room' });
+//   g.on('change', state => …) · g.on('turn', t => …) (charger l'extrait) · g.on('go', t => …) (le jouer)
+//   g.on('result', t => …) · g.on('end', run => …)
+/* global Exp, Quiz, window */
+'use strict';
+
+const XR_LOAD_WAIT_MS = 6000;   // attente du chargement de l'extrait chez tout le monde
+const XR_GRACE_MS = 900;        // réponses arrivées juste après la fin du chrono
+const XR_RESULT_MS = 9000;      // en room, résultat affiché avant l'extrait suivant (l'hôte peut passer)
+
+class ExpRoom {
+  constructor({ room, me, host, api, seen, mode }) {
+    this.room = room;
+    this.me = me;
+    this.isHost = !!host;
+    this.api = api;
+    this.mode = mode; // solo | room
+    this.mySeen = seen || [];
+    this.handlers = {};
+    this.seenBy = {};
+    this.answers = {};
+    this.skipped = new Set();
+    this.loaded = new Set();
+    this.lastDict = null;
+    this.state = {
+      phase: 'lobby',   // lobby | run | end | closed
+      hostKey: host ? me.uid : null,
+      players: [],      // présents dans la room
+      picks: {},        // uid -> { key, role, profile } : héros choisi dans le lobby
+      run: null,        // partie (copie de l'hôte)
+      turn: null,       // { i, phase: loading | play | result, duration, level, hints, audio, startedAt, answered, outcome, info, results }
+      message: '',
+      full: false,
+    };
+    room.on('broadcast', (ev, p) => this.onMessage(ev, p));
+    room.on('presence', players => this.onPresence(players));
+    room.on('status', (s, why) => { this.state.connection = s; if (s === 'error' && why) this.state.message = 'Connexion : ' + why; this.changed(); });
+  }
+
+  on(ev, fn) { (this.handlers[ev] = this.handlers[ev] || []).push(fn); return this; }
+  emit(ev, ...a) { for (const fn of this.handlers[ev] || []) fn(...a); }
+  changed() { this.emit('change', this.state); }
+
+  async start({ pick, run } = {}) {
+    await this.room.join();
+    this.room.track({ name: this.me.name, avatar: this.me.avatar || '', host: this.isHost, v: 1 });
+    if (pick) this.state.picks[this.me.uid] = pick;
+    if (this.isHost) {
+      this.seenBy[this.me.uid] = this.mySeen;
+      if (run) { this.state.run = run; this.state.phase = 'run'; }
+      this.changed();
+    } else {
+      this.hello();
+    }
+  }
+
+  hello() {
+    this.room.send('hello', { uid: this.me.uid, name: this.me.name, seen: this.mySeen.slice(0, 3000), pick: this.state.picks[this.me.uid] || null });
+  }
+
+  leave() {
+    this.stopped = true;
+    clearTimeout(this.timer);
+    if (this.isHost && this.mode === 'room') this.room.send('closed', {});
+    this.room.leave();
+    this.state.phase = 'closed';
+  }
+
+  onPresence(players) {
+    const prevHost = this.state.players.some(p => p.key === this.state.hostKey);
+    this.state.players = players.slice().sort((a, b) => (b.host ? 1 : 0) - (a.host ? 1 : 0));
+    const host = players.find(p => p.host);
+    if (!this.isHost) {
+      if (host && host.key !== this.state.hostKey) { this.state.hostKey = host.key; this.hello(); }
+      if (!host && prevHost && this.state.phase !== 'end') { this.state.message = "L'hôte a quitté la room."; this.state.phase = 'closed'; }
+    } else if (this.state.phase === 'lobby') {
+      // un joueur parti : son héros quitte l'équipe
+      const here = new Set(players.map(p => p.key));
+      for (const k of Object.keys(this.state.picks)) if (!here.has(k)) delete this.state.picks[k];
+      this.sendLobby();
+    }
+    if (this.isHost && this.state.turn && this.state.turn.phase === 'play') this.checkAllDone();
+    this.changed();
+  }
+
+  /** Joueurs qui ont un héros (dans l'ordre d'arrivée, l'hôte d'abord), 4 au plus. */
+  team() {
+    const order = this.state.players.map(p => p.key).filter(k => this.state.picks[k]);
+    const chars = new Set();
+    return order.filter(k => {
+      const c = Exp.charOf(this.state.picks[k].key);
+      if (chars.has(c)) return false;
+      chars.add(c);
+      return true;
+    }).slice(0, Exp.MAX_PARTY);
+  }
+
+  // (hôte) ce personnage est-il déjà pris par un autre joueur ?
+  takenBy(uid, pick) {
+    const others = Object.entries(this.state.picks).filter(([k]) => k !== uid && this.state.players.some(p => p.key === k)).map(([, p]) => p);
+    return pick && Exp.charTaken(others, pick.key);
+  }
+
+  /* ------------------------------- Messages reçus ------------------------------- */
+  onMessage(ev, p) {
+    const s = this.state;
+    if (this.isHost) this.hostMessage(ev, p);
+    switch (ev) {
+      case 'lobby':
+        if (this.isHost || (p.to && p.to !== this.me.uid)) break;
+        s.picks = p.picks || {};
+        if (p.phase) s.phase = p.phase;
+        if (p.run !== undefined) s.run = p.run;
+        break;
+      case 'taken':
+        if (p.to === this.me.uid) { delete s.picks[this.me.uid]; this.emit('taken', p); }
+        break;
+      case 'full':
+        if (p.to === this.me.uid) { s.full = true; s.phase = 'closed'; s.message = 'Cette room est pleine (4 joueurs au plus).'; }
+        break;
+      case 'dict':
+        if (this.isHost || (p.to && p.to !== this.me.uid)) break;
+        this.emit('dict', p.items || []);
+        break;
+      case 'state':
+        if (!this.isHost) s.run = p.run; // l'hôte garde sa partie (pas une copie)
+        s.phase = 'run';
+        if (p.clearTurn) s.turn = null;
+        break;
+      case 'turn':
+        s.phase = 'run';
+        s.turn = { i: p.i, phase: 'loading', duration: p.duration, level: p.level, hints: p.hints || [], audio: p.audio, answered: {}, myAnswer: '' };
+        this.emit('turn', s.turn);
+        break;
+      case 'go':
+        if (!s.turn || s.turn.i !== p.i) break;
+        s.turn.phase = 'play';
+        s.turn.startedAt = Date.now();
+        this.emit('go', s.turn);
+        break;
+      case 'answered':
+        if (s.turn && s.turn.i === p.i) s.turn.answered[p.uid] = true;
+        break;
+      case 'result':
+        if (!s.turn || s.turn.i !== p.i) s.turn = { i: p.i, answered: {} };
+        Object.assign(s.turn, { phase: 'result', outcome: p.outcome, info: p.info, results: p.results, ok: p.ok });
+        if (!this.isHost) s.run = p.run;
+        this.emit('result', s.turn);
+        break;
+      case 'end':
+        if (!this.isHost) s.run = p.run;
+        s.phase = 'end';
+        s.turn = null;
+        this.emit('end', p.run);
+        break;
+      case 'ult':
+        this.emit('ult', p);
+        break;
+      case 'closed':
+        if (!this.isHost) { s.phase = 'closed'; s.message = "L'hôte a fermé la room."; }
+        break;
+      default:
+        return;
+    }
+    this.changed();
+  }
+
+  /* ------------------------------- Actions du joueur ------------------------------- */
+  setPick(pick) {
+    if (this.isHost && this.takenBy(this.me.uid, pick)) { this.emit('taken', { key: pick.key }); return false; }
+    this.state.picks[this.me.uid] = pick;
+    if (this.isHost) this.sendLobby();
+    else this.room.send('pick', { uid: this.me.uid, pick });
+    this.changed();
+    return true;
+  }
+
+  // Réponse validée ; on peut la changer jusqu'à la fin du chrono
+  answer(text) {
+    const t = this.state.turn;
+    if (!t || t.phase !== 'play') return;
+    t.myAnswer = String(text || '').slice(0, 200);
+    this.room.send('answer', { i: t.i, uid: this.me.uid, text: t.myAnswer, ms: Date.now() - (t.startedAt || Date.now()) });
+    this.changed();
+  }
+  skip() {
+    const t = this.state.turn;
+    if (!t || t.phase !== 'play') return;
+    this.room.send('skip', { i: t.i, uid: this.me.uid });
+  }
+  loadedTurn(i, ok) { this.room.send('loaded', { i, uid: this.me.uid, ok: !!ok }); }
+
+  /** Actions de jeu : target (i), ult (hero), joker, room (row, lane), reward (id), event, next. */
+  act(type, data = {}) { this.room.send('act', { uid: this.me.uid, type, ...data }); }
+
+  /* ------------------------------------ Hôte ------------------------------------ */
+  sendLobby(to) {
+    if (!this.isHost) return;
+    this.room.send('lobby', { to: to || null, picks: this.state.picks, phase: this.state.phase, run: to ? this.state.run : undefined });
+  }
+
+  sendState(clearTurn = false) {
+    this.room.send('state', { run: this.state.run, clearTurn });
+    if (this.onSave) this.onSave(this.state.run);
+  }
+
+  hostMessage(ev, p) {
+    const s = this.state;
+    if (ev === 'hello' && p.uid) {
+      this.seenBy[p.uid] = Array.isArray(p.seen) ? p.seen.map(Number).filter(Boolean) : [];
+      if (s.phase === 'lobby') {
+        const team = this.team().filter(k => k !== p.uid);
+        if (team.length >= Exp.MAX_PARTY && p.pick) { this.room.send('full', { to: p.uid }); return; }
+        if (p.pick && this.takenBy(p.uid, p.pick)) this.room.send('taken', { to: p.uid, key: p.pick.key });
+        else if (p.pick) s.picks[p.uid] = p.pick;
+      }
+      this.sendLobby(p.uid);
+      this.sendLobby();
+      if (s.phase !== 'lobby' && this.lastDict) {
+        for (let i = 0; i < this.lastDict.length; i += 200) this.room.send('dict', { to: p.uid, items: this.lastDict.slice(i, i + 200) });
+      }
+      this.changed();
+    } else if (ev === 'pick' && p.uid && s.phase === 'lobby') {
+      const team = this.team().filter(k => k !== p.uid);
+      if (team.length >= Exp.MAX_PARTY) { this.room.send('full', { to: p.uid }); return; }
+      if (this.takenBy(p.uid, p.pick)) { this.room.send('taken', { to: p.uid, key: p.pick && p.pick.key }); this.sendLobby(p.uid); return; }
+      s.picks[p.uid] = p.pick;
+      this.sendLobby();
+    } else if (ev === 'answer' && s.turn && p.i === s.turn.i && s.turn.phase === 'play') {
+      this.answers[p.uid] = { text: String(p.text || '').slice(0, 200), ms: Math.max(0, +p.ms || 0) };
+      this.room.send('answered', { i: p.i, uid: p.uid });
+      this.checkAllDone();
+    } else if (ev === 'skip' && s.turn && p.i === s.turn.i) {
+      this.skipped.add(p.uid);
+      this.room.send('answered', { i: p.i, uid: p.uid });
+      this.checkAllDone();
+    } else if (ev === 'loaded' && s.turn && p.i === s.turn.i) {
+      this.loaded.add(p.uid);
+      if (this.onLoaded) this.onLoaded();
+    } else if (ev === 'act') {
+      this.hostAct(p);
+    }
+  }
+
+  // Qui peut faire quoi : l'hôte décide de la route et des récompenses ; chaque joueur gère son héros
+  hostAct(p) {
+    const run = this.state.run;
+    if (!run || run.over) return;
+    const isHost = p.uid === this.me.uid;
+    const c = run.combat;
+    const mine = i => run.party[i] && (run.party[i].owner === p.uid || (this.mode === 'solo' && isHost));
+    if (p.type === 'target' && c) {
+      const active = c.turn;
+      if (!(isHost || mine(active))) return;
+      if (Exp.setTarget(run, +p.i)) this.sendState();
+    } else if (p.type === 'ult' && c) {
+      if (!mine(+p.hero)) return;
+      const r = Exp.useUlt(run, +p.hero);
+      if (r) { this.room.send('ult', { ...r, uid: p.uid }); this.sendState(); }
+    } else if (p.type === 'joker' && c && this.state.turn && this.state.turn.phase === 'play') {
+      if (!(isHost || mine(c.turn))) return;
+      this.jokerUsed = true;
+      if (this.endTurn) this.endTurn();
+    } else if (!isHost) {
+      return;
+    } else if (p.type === 'room' && !c && !run.reward && !run.event) {
+      if (Exp.enter(run, +p.row, +p.lane)) { this.sendState(true); if (run.combat) this.combatLoop(); }
+    } else if (p.type === 'reward' && run.reward) {
+      if (!Exp.takeReward(run, p.id || null, p.hero)) return;
+      this.sendState(true);
+    } else if (p.type === 'event' && run.event) {
+      Exp.closeEvent(run);
+      this.sendState(true);
+    } else if (p.type === 'next' && this.continueResult) {
+      this.continueResult();
+    } else if (p.type === 'giveup') {
+      run.over = true;
+      this.finish();
+    }
+  }
+
+  checkAllDone() {
+    const keys = this.state.players.map(p => p.key);
+    const done = keys.length > 0 && keys.every(k => this.skipped.has(k) || (this.answers[k] && this.answers[k].text));
+    if (done && this.endTurn) this.endTurn();
+  }
+
+  /** Lancer l'expédition (hôte) : l'équipe vient des héros choisis. */
+  async begin(seed = Date.now()) {
+    if (!this.isHost) return;
+    const s = this.state;
+    const names = {};
+    for (const p of s.players) names[p.key] = p.name;
+    names[this.me.uid] = this.me.name;
+    let party;
+    if (this.mode === 'solo') party = (this.soloParty || []).map(h => ({ ...h, owner: this.me.uid, player: this.me.name }));
+    else party = this.team().map(k => ({ owner: k, player: names[k] || '', ...s.picks[k] }));
+    if (!party.length) return;
+    s.run = Exp.newRun({ party, seed, room: this.mode === 'room' });
+    s.phase = 'run';
+    if (this.mode === 'room') await this.shareDict();
+    this.sendState(true);
+    this.changed();
+  }
+
+  /** Reprendre une partie sauvegardée (solo). */
+  resume(run) {
+    if (!this.isHost) return;
+    this.state.run = run;
+    this.state.phase = 'run';
+    this.sendState(true);
+    if (run.combat) this.combatLoop();
+  }
+
+  async shareDict() {
+    if (!this.api.titles) return;
+    const players = this.state.players.map(p => p.key);
+    const allSeen = [...new Set(players.flatMap(k => this.seenBy[k] || []))];
+    if (this.api.ensureCatalogue) await this.api.ensureCatalogue(allSeen);
+    const titles = await this.api.titles();
+    this.lastDict = [];
+    for (let i = 0; i < titles.length; i += 200) {
+      const items = titles.slice(i, i + 200).map(a => (a.all ? [a.id, a.label, ...a.all] : [a.id, a.titles.fr || a.titles.english || a.titles.romaji, a.titles.fr, a.titles.romaji, a.titles.english, ...(a.titles.synonyms || [])].filter(Boolean)));
+      this.lastDict.push(...items);
+      this.room.send('dict', { items });
+    }
+  }
+
+  // Un extrait jouable pour le combat en cours
+  async pickClip(run) {
+    const c = run.combat;
+    const settings = { rounds: 4, types: 'both', difficulty: c.level, discovery: 0.25 };
+    const players = this.state.players.map(p => ({ uid: p.key, seen: this.seenBy[p.key] || [] }));
+    if (!players.some(p => p.uid === this.me.uid)) players.push({ uid: this.me.uid, seen: this.mySeen });
+    for (let attempt = 0; attempt < 3 && !this.stopped; attempt++) {
+      const pk = await this.api.pick(settings, players);
+      const list = pk.ok ? pk.data : [];
+      const fresh = list.filter(x => !run.used.includes(x.animeId));
+      for (const cand of (fresh.length ? fresh : list)) {
+        if (this.stopped) return null;
+        const a = await this.api.audio(cand.animeId, cand.slug);
+        if (!a.ok || !a.data || !a.data.url) continue;
+        const info = await this.api.reveal(cand.animeId, cand.slug);
+        if (!info) continue;
+        return { cand, audio: a.data, info };
+      }
+    }
+    return null;
+  }
+
+  /** Boucle de combat (hôte) : extrait, réponses, tour résolu, jusqu'à la fin du combat. */
+  async combatLoop() {
+    if (!this.isHost || this.looping) return;
+    this.looping = true;
+    try {
+      const run = this.state.run;
+      let i = (this.turnNo || 0);
+      while (run.combat && !run.over && !this.stopped) {
+        i++;
+        this.turnNo = i;
+        const clip = await this.pickClip(run);
+        if (this.stopped) break;
+        if (!clip) {
+          this.state.message = "Aucun extrait n'a pu être chargé (connexion ?). Nouvel essai…";
+          this.changed();
+          await new Promise(r => { this.timer = setTimeout(r, 4000); });
+          continue;
+        }
+        this.state.message = '';
+        Exp.useAnime(run, clip.cand.animeId);
+        const dur = Exp.duration(run);
+        const room = Math.max(0, (clip.audio.length || 30) - dur - 1);
+        const start = 5 + Math.floor(Math.random() * Math.max(1, Math.min(35, room)));
+        const hints = [];
+        if (Exp.has(run, 'partition') && clip.info.year) hints.push(`📜 ${clip.info.year}`);
+        if (Exp.has(run, 'initiale')) {
+          const t = clip.info.titles || {};
+          const m = String(t.fr || t.english || t.romaji || '').trim();
+          if (m) hints.push(`🔎 ${m[0].toUpperCase()}…`);
+        }
+        this.answers = {};
+        this.skipped = new Set();
+        this.loaded = new Set();
+        this.jokerUsed = false;
+        this.room.send('turn', { i, duration: dur, level: clip.cand.level, hints, audio: { url: clip.audio.url, start } });
+        await new Promise(res => {
+          const t = setTimeout(res, XR_LOAD_WAIT_MS);
+          this.onLoaded = () => { if (this.state.players.every(p => this.loaded.has(p.key))) { clearTimeout(t); res(); } };
+          this.onLoaded();
+        });
+        this.onLoaded = null;
+        if (this.stopped) break;
+        this.room.send('go', { i });
+        await new Promise(res => {
+          const t = setTimeout(res, dur * 1000 + XR_GRACE_MS);
+          this.endTurn = () => { clearTimeout(t); res(); };
+          this.checkAllDone();
+        });
+        this.endTurn = null;
+        if (this.stopped) break;
+        // correction : toute la licence est juste
+        const anime = { titles: clip.info.titles, accept: clip.info.accept };
+        const results = {};
+        let finders = 0, best = null;
+        for (const p of this.state.players) {
+          const a = this.answers[p.key];
+          const ok = !!(a && a.text && Quiz.isCorrect(a.text, anime));
+          results[p.key] = { text: a ? a.text : '', ok, ms: a ? a.ms : null };
+          if (ok) { finders++; if (best == null || a.ms < best) best = a.ms; }
+        }
+        const ok = finders > 0 && !this.jokerUsed;
+        const outcome = Exp.resolveTurn(run, { ok, ms: best || 0, level: clip.cand.level, type: (clip.info.theme || {}).type, joker: this.jokerUsed, genres: clip.info.genres || [], finders });
+        this.room.send('result', { i, ok, outcome, info: clip.info, results, run });
+        if (this.onSave) this.onSave(run);
+        // solo : on attend « Continuer » ; en room : quelques secondes (l'hôte peut passer)
+        await new Promise(res => {
+          const t = this.mode === 'room' ? setTimeout(res, this.resultMs || XR_RESULT_MS) : null;
+          this.continueResult = () => { clearTimeout(t); res(); };
+        });
+        this.continueResult = null;
+      }
+      if (this.stopped) return;
+      if (run.over) this.finish();
+      else this.sendState(true);
+    } finally {
+      this.looping = false;
+    }
+  }
+
+  finish() {
+    const run = this.state.run;
+    if (this.onSave) this.onSave(run);
+    this.room.send('end', { run });
+  }
+}
+
+window.ExpRoom = ExpRoom;

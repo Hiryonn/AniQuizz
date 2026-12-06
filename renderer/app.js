@@ -170,7 +170,7 @@ function renderHome() {
       <button class="mode feature exp-card" id="goExp">
         <span class="ico">${ICONS.exp}</span>
         <div><h3>Expédition</h3>
-        <p>${st.expedition.inRun ? `Expédition en cours : étage ${st.expedition.floor} sur 3. Reprends là où tu t'étais arrêté.` : 'Aventure solo en trois étages : bats les ennemis à coups de génériques, gagne des atouts, affronte les boss.'}${st.expedition.best && st.expedition.best.bestScore ? ` <b>Record : ${st.expedition.best.bestScore} pts</b>` : ''}</p></div>
+        <p>${st.expedition.inRun ? `Expédition en cours : étage ${st.expedition.floor} sur 3. Reprends là où tu t'étais arrêté.` : "Jusqu'à 4 héros, seul ou en room avec tes amis : combats au tour par tour à coups de génériques, atouts, boss."}${st.expedition.best && st.expedition.best.bestScore ? ` <b>Record : ${st.expedition.best.bestScore} pts</b>` : ''}</p></div>
       </button>
     </div>
     <button class="card wr-card" id="goWardrobe">
@@ -702,10 +702,15 @@ async function init() {
   api.onSeen(async () => { await refreshState(); if (S.view === 'home') renderHome(); });
   api.onCommunity(async () => { await refreshState(); if (S.view === 'home') renderHome(); });
   // « Rejoindre » cliqué sur l'activité d'un ami dans le launcher
-  const code = await api.takeJoin();
-  if (code && /^[A-Z0-9]{6}$/.test(code) && canSalon()) joinRoom(code);
+  // « EXP-CODE » : une room d'Expédition ; « CODE » : un salon
+  const joinAny = c => {
+    if (!c || !canSalon() || S.game) return;
+    if (/^EXP-[A-Z0-9]{6}$/.test(c)) { if (S.onLeave) { S.onLeave(); S.onLeave = null; } window.openExpedition(c.slice(4)); }
+    else if (/^[A-Z0-9]{6}$/.test(c)) joinRoom(c);
+  };
+  joinAny(await api.takeJoin());
   api.onSucces(showSucces);
-  api.onJoin(c => { if (/^[A-Z0-9]{6}$/.test(c) && canSalon() && !S.game) joinRoom(c); });
+  api.onJoin(joinAny);
 }
 
 init();

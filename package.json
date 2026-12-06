@@ -19,7 +19,7 @@
     "appId": "com.ednidfactory.aniquizz",
     "productName": "AniQuizz",
     "directories": { "buildResources": "build", "output": "dist" },
-    "files": ["main.js", "preload.js", "src/**", "renderer/**", "assets/icon.png", "assets/personnages/**/*.png", "assets/personnages/**/*.webp"],
+    "files": ["main.js", "preload.js", "src/**", "renderer/**", "assets/icon.png", "assets/personnages/**/*.png", "assets/personnages/**/*.webp", "assets/ennemis/**/*.png", "assets/boss/**/*.png"],
     "extraFiles": [{ "from": "ednid-game.json", "to": "ednid-game.json" }],
     "win": { "target": ["nsis", "portable"], "icon": "build/icon.ico" },
     "portable": { "artifactName": "AniQuizz-Portable.exe" },

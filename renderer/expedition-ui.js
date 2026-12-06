@@ -1,126 +1,403 @@
-/* global api, Quiz, Exp, Wardrobe, Clip, bindGuess, S, $, esc, view, toast, mainTitle, setPresence, refreshState, renderHome */
-// « Expédition » : écrans (règles : src/expedition.js).
+/* global api, Quiz, Exp, Wardrobe, Clip, bindGuess, S, $, esc, view, toast, mainTitle, setPresence, refreshState, renderHome, ExpRoom, LocalRoom, Realtime, me, canSalon, avatarHtml, addToDict, franchisePill */
+// « Expédition » : écrans (règles : src/expedition.js ; moteur seul / en room : expedition-room.js).
+// Combat au tour par tour façon RPG : les héros à gauche, les ennemis à droite, l'extrait au milieu.
 'use strict';
 
-const X = { data: null, run: null, meta: {}, turn: null, seen: [], busy: false, ended: null };
+const X = {
+  game: null, mode: 'solo', code: '', meta: {}, saved: null, wr: null, art: {}, seen: [],
+  team: [], roomPick: null, key: '', tick: null, ended: null,
+};
 
-function xSave() {
-  return api.expSave({ run: X.run, meta: X.meta });
+const ROLE_ORDER = ['barde', 'duelliste', 'gardien'];
+
+function xSaveMeta() { return api.expSave({ run: X.saved, meta: X.meta }); }
+
+function xStop() {
+  Clip.reset();
+  clearInterval(X.tick);
+  if (X.game) { X.game.leave(); X.game = null; }
+  X.code = '';
+  X.key = '';
+  const b = $('#roomBadge');
+  if (b) b.classList.add('hidden');
 }
 
 function xLeave() {
-  Clip.reset();
-  clearInterval(X.tick);
-  clearTimeout(X.next);
-  X.turn = null;
+  xStop();
   S.onLeave = null;
   refreshState().then(renderHome);
 }
 
-async function openExpedition() {
+async function openExpedition(join) {
   S.view = 'exp';
-  S.onLeave = () => { Clip.reset(); clearInterval(X.tick); clearTimeout(X.next); X.turn = null; };
+  S.onLeave = () => xStop();
   const d = await api.expGet();
-  X.run = d && d.run && !d.run.over ? d.run : null;
+  X.saved = d && d.run && !d.run.over ? Exp.migrate(d.run) : null;
   X.meta = (d && d.meta) || {};
   X.ended = null;
   X.seen = await api.seenIds();
-  X.avatar = await window.equippedArt(34).catch(() => '');
-  X.avatarBig = await window.equippedArt(120).catch(() => '');
-  const wr = await api.wardrobeGet().catch(() => null);
-  const eq = (wr && wr.equipped) || Wardrobe.FIRST;
-  X.profile = Wardrobe.profile(Wardrobe.key(eq.char, eq.outfit, eq.color));
-  setPresence({ details: 'Expédition', state: X.run ? `Étage ${X.run.floor} sur ${Exp.FLOORS}` : 'Prépare son équipe' });
-  xRender();
+  X.wr = await api.wardrobeGet().catch(() => null);
+  X.art = await api.expArt().catch(() => ({})) || {};
+  const eq = (X.wr && X.wr.equipped) || Wardrobe.FIRST;
+  const eqKey = Wardrobe.key(eq.char, eq.outfit, eq.color);
+  const roles = Exp.unlockedHeroes(X.meta);
+  if (!X.team.length || !X.team.every(h => ownedKeys().includes(h.key)) || new Set(X.team.map(h => Exp.charOf(h.key))).size !== X.team.length) X.team = [{ key: eqKey, role: roles[roles.length - 1] || 'barde' }];
+  if (!X.roomPick || !ownedKeys().includes(X.roomPick.key)) X.roomPick = { key: eqKey, role: roles[roles.length - 1] || 'barde' };
+  if (join) return xOpenRoom(join, false);
+  setPresence({ details: 'Expédition', state: X.saved ? `Étage ${X.saved.floor} sur ${Exp.FLOORS}` : 'Prépare son équipe' });
+  xHub();
 }
 window.openExpedition = openExpedition;
 
-function xRender() {
-  if (S.view !== 'exp') return;
-  if (X.ended) return xEnd();
-  if (!X.run) return xHub();
-  if (X.run.combat) return xCombat();
-  if (X.run.reward) return xReward();
-  if (X.run.event) return xEvent();
-  return xMap();
+/* ------------------------------------ Images ------------------------------------ */
+function ownedKeys() {
+  const owned = (X.wr && X.wr.owned) || [];
+  return owned.filter(k => Wardrobe.item(k));
+}
+
+// Héros : illustration de la garde-robe (pose de base, bonne ou mauvaise réponse), sinon la silhouette
+function heroArt(key, pose = '', size = 120) {
+  const art = (X.wr && X.wr.art) || {};
+  const src = (pose && art[`${key}@${pose}`]) || art[key];
+  if (src) return `<img class="b-art" src="${esc(src)}" alt="" style="height:${Math.round(size * 1.4)}px">`;
+  return Wardrobe.svg(key, { size });
+}
+
+function enemyArt(e, pose = 'base') {
+  const a = X.art[e.img];
+  const src = a && (a[pose] || a.base);
+  if (src) return `<img class="b-art" src="${esc(src)}" alt="">`;
+  return `<div class="b-emoji">${e.icon || '👾'}</div>`;
+}
+
+// Nom affiché d'un héros : le pseudo du joueur en room, le rôle et le coloris seul
+function heroLabel(h) {
+  if (!h) return '';
+  if (X.mode === 'room' && h.player) return h.player;
+  const it = Wardrobe.item(h.key);
+  return it ? it.ch.name : Exp.HEROES[h.role].name; // un personnage n'est qu'une fois dans l'équipe
+}
+
+const charLv = key => Wardrobe.charLevel(X.wr || {}, Exp.charOf(key));
+const heroProfile = key => Wardrobe.profile(key, charLv(key));
+
+// Premier article possédé dont le personnage n'est pas déjà pris
+function freeKey(taken) {
+  const used = new Set(taken.map(Exp.charOf));
+  const eq = (X.wr && X.wr.equipped) || Wardrobe.FIRST;
+  const eqKey = Wardrobe.key(eq.char, eq.outfit, eq.color);
+  if (!used.has(eq.char) && ownedKeys().includes(eqKey)) return eqKey;
+  return ownedKeys().find(k => !used.has(Exp.charOf(k))) || null;
+}
+
+function itemName(k) {
+  const it = Wardrobe.item(k);
+  return it ? `${it.ch.name} · ${it.of.name} · ${it.co.name}` : k;
 }
 
 /* ------------------------------------ Accueil ------------------------------------ */
+function roleSelect(cls, value, idx) {
+  const roles = Exp.unlockedHeroes(X.meta);
+  return `<select class="text-input ${cls}" data-i="${idx}">${ROLE_ORDER.map(r => `<option value="${r}" ${r === value ? 'selected' : ''} ${roles.includes(r) ? '' : 'disabled'}>${Exp.HEROES[r].icon} ${esc(Exp.HEROES[r].name)}${roles.includes(r) ? '' : ' 🔒'}</option>`).join('')}</select>`;
+}
+// Bouton qui ouvre le choix du personnage (liste façon Discord)
+function skinButton(value, idx) {
+  const it = Wardrobe.item(value);
+  return `<button class="hero-pick" data-i="${idx}">${window.charIcon(value, X.wr)}<span class="cp-name"><b>${esc(it ? it.ch.name : '?')}</b><span class="muted small">${esc(it ? `${it.of.name} · ${it.co.name}` : '')}</span></span><span class="grow"></span><span class="muted small">Changer ▸</span></button>`;
+}
+
+function levelLine(key) {
+  const c = Exp.charOf(key);
+  const lv = Wardrobe.levelOf(X.wr && X.wr.levels ? X.wr.levels[c] : 0);
+  return `<div class="lvl"><b>Niv. ${lv.level}</b>${lv.max ? ' <span class="muted small">(max)</span>' : `<div class="xpbar" title="${lv.into} / ${lv.need} XP"><i style="width:${(lv.into / lv.need) * 100}%"></i></div><span class="muted small">${lv.into} / ${lv.need} XP</span>`}</div>`;
+}
+
+function heroSlot(h, i, removable, taken = []) {
+  const st = Exp.heroStats(h.role, heroProfile(h.key));
+  return `<div class="team-slot">
+    <div class="team-art">${heroArt(h.key, '', 70)}</div>
+    <div class="team-fields">
+      ${skinButton(h.key, i)}
+      ${roleSelect('slot-role', h.role, i)}
+      ${levelLine(h.key)}
+      <div class="muted small">${st.con} PV · Attaque ${st.atk} · ${esc(Exp.HEROES[h.role].desc)}</div>
+    </div>
+    ${removable ? `<button class="icon-btn slot-del" data-i="${i}" title="Retirer">✕</button>` : ''}
+  </div>`;
+}
+
 function xHub() {
+  S.view = 'exp';
   const m = X.meta;
-  const unlocked = Exp.unlockedHeroes(m);
-  if (!X.hero || !unlocked.includes(X.hero)) X.hero = unlocked[unlocked.length - 1] || 'barde';
+  const team = X.team;
   view.innerHTML = `<div class="page exp">
     <section class="hero exp-hero">
       <h1>Expédition</h1>
-      <p>Trois étages, des ennemis de plus en plus coriaces et un boss au bout de chacun. Chaque bonne réponse frappe l'ennemi, plus fort si tu réponds vite et si le générique est difficile ; chaque erreur te coûte des points de vie. Gagne des atouts en route et va le plus loin possible.</p>
+      <p>Trois étages, des ennemis de plus en plus coriaces et un boss au bout de chacun. Comme dans le donjon du Nexus : une équipe de 4 héros au plus, des combats au tour par tour. Trouve l'animé pour que le héros dont c'est le tour frappe ; rate-le, et les ennemis dont le compte à rebours tombe à zéro attaquent.</p>
     </section>
-    <div class="cols" style="grid-template-columns:1.5fr 1fr">
+    <div class="cols" style="grid-template-columns:1.4fr 1fr">
       <div class="card">
-        <div class="exp-who"><span>${X.avatarBig || ''}</span><div><h2 style="margin:0 0 4px">Choisis ton héros</h2><div class="muted small">Ton personnage part avec le rôle choisi. Change sa tenue dans la <button class="link" id="toWr">garde-robe</button>.</div></div></div>
-        <div class="heroes">${Object.entries(Exp.HEROES).map(([id, h]) => {
-          const ok = unlocked.includes(id);
-          return `<button class="hero-card ${id === X.hero ? 'on' : ''} ${ok ? '' : 'locked'}" data-id="${id}" ${ok ? '' : 'disabled'}>
-            <span class="big">${ok ? h.icon : '🔒'}</span><b>${esc(h.name)}</b>
-            <span class="muted small">${ok ? esc(h.desc) : `À débloquer : ${esc(h.unlockText)}.`}</span>
-            ${ok && h.relics.length ? `<span class="tag">${h.relics.map(r => Exp.RELICS[r].icon + ' ' + esc(Exp.RELICS[r].name)).join(', ')}</span>` : ''}
-          </button>`;
-        }).join('')}</div>
+        <h2>Partir seul <span class="muted small">· tu mènes jusqu'à 4 héros</span></h2>
+        ${X.saved ? `<div class="note" style="margin:0 0 12px">Expédition en cours : étage ${X.saved.floor} sur ${Exp.FLOORS}, ${X.saved.party.length} héros. <button class="btn primary" id="resume">Reprendre</button> <button class="btn ghost" id="drop">Abandonner</button></div>` : ''}
+        <div class="team">${team.map((h, i) => heroSlot(h, i, team.length > 1, team.filter((x, j) => j !== i).map(x => x.key))).join('')}</div>
+        ${team.length < Exp.MAX_PARTY && freeKey(team.map(x => x.key)) ? '<button class="btn ghost" id="addHero">+ Ajouter un héros</button>' : ''}
+        <div class="muted small" style="margin-top:8px">Chaque héros est un personnage différent, avec une tenue de ta garde-robe et un rôle. Les personnages gagnent de l'expérience en Expédition (niveau 50 au plus) : +1,5 % de Constitution et d'Attaque par niveau.</div>
         <div class="actions" style="justify-content:flex-start">
-          <button class="btn primary big" id="go" ${S.st.catalogue.playable ? '' : 'disabled'}>${S.st.catalogue.playable ? 'Partir en expédition' : 'Catalogue en préparation…'}</button>
+          <button class="btn primary big" id="go" ${S.st.catalogue.playable ? '' : 'disabled'}>${S.st.catalogue.playable ? (X.saved ? 'Nouvelle expédition' : 'Partir en expédition') : 'Catalogue en préparation…'}</button>
           <button class="btn ghost" id="back">Accueil</button>
         </div>
       </div>
       <div>
-      <div class="card" style="margin-bottom:16px">
-        ${window.statsCard(Exp.heroStats(X.hero, X.profile), { title: `${X.profile.name} · ${Exp.HEROES[X.hero].name}`, note: 'Stats de ta tenue, modifiées par le rôle choisi. Elles restent les mêmes pendant toute l\'expédition.' })}
-      </div>
-      <div class="card">
-        <h2>Tes records</h2>
-        <div class="facts" style="grid-template-columns:repeat(2,1fr)">
-          <div class="fact"><b>${m.bestScore || 0}</b><span>meilleur score</span></div>
-          <div class="fact"><b>${m.wins ? 'Sommet' : `Étage ${m.bestFloor || 1}`}</b><span>plus loin atteint</span></div>
-          <div class="fact"><b>${m.runs || 0}</b><span>expéditions</span></div>
-          <div class="fact"><b>${m.wins || 0}</b><span>victoires</span></div>
+        <div class="card" style="margin-bottom:16px">
+          <h2>Jouer à plusieurs</h2>
+          <p class="muted small" style="line-height:1.5">Une room de 4 joueurs au plus, un héros chacun. Tout le monde entend le même extrait et répond ; si plusieurs joueurs trouvent, le coup est plus fort.</p>
+          <div class="actions" style="justify-content:flex-start;margin-top:8px">
+            <button class="btn primary" id="create" ${canSalon() ? '' : 'disabled'}>Créer une room</button>
+          </div>
+          <div class="join-row" style="margin-top:10px">
+            <input class="code-input" id="xCode" maxlength="6" placeholder="CODE" spellcheck="false" ${canSalon() ? '' : 'disabled'}>
+            <button class="btn" id="join" ${canSalon() ? '' : 'disabled'}>Rejoindre</button>
+          </div>
+          ${canSalon() ? '' : '<div class="muted small" style="margin-top:8px">Ouvre AniQuizz depuis le launcher Ednid Factory, connecté, pour jouer à plusieurs.</div>'}
         </div>
-        <div class="note">Salles : ⚔️ combat · 💀 élite (plus dur, atout rare) · 🔥 repos (soins) · 🎁 trésor (atout) · ❓ mystère · 👑 boss. Les génériques viennent surtout des animés que tu as vus.</div>
-      </div>
+        <div class="card">
+          <h2>Tes records</h2>
+          <div class="facts" style="grid-template-columns:repeat(2,1fr)">
+            <div class="fact"><b>${m.bestScore || 0}</b><span>meilleur score</span></div>
+            <div class="fact"><b>${m.wins ? 'Sommet' : `Étage ${m.bestFloor || 1}`}</b><span>plus loin atteint</span></div>
+            <div class="fact"><b>${m.runs || 0}</b><span>expéditions</span></div>
+            <div class="fact"><b>${m.wins || 0}</b><span>victoires</span></div>
+          </div>
+          <div class="note">Salles : ⚔️ combat · 💀 élite · 🔥 repos · 🎁 trésor · ❓ mystère · 👑 boss. Rôles débloqués : Duelliste en battant le 1er boss, Gardien en atteignant le 3e étage.</div>
+        </div>
       </div>
     </div>
   </div>`;
-  view.querySelectorAll('.hero-card:not(.locked)').forEach(b => { b.onclick = () => { X.hero = b.dataset.id; xHub(); }; });
+  const redraw = () => xHub();
+  view.querySelectorAll('.hero-pick').forEach(b => { b.onclick = () => { const i = +b.dataset.i; window.openCharPicker({ data: X.wr, value: team[i].key, taken: team.filter((x, j) => j !== i).map(x => Exp.charOf(x.key)), title: `Héros ${i + 1}`, onPick: k => { team[i].key = k; redraw(); } }); }; });
+  view.querySelectorAll('.slot-role').forEach(s => { s.onchange = () => { team[+s.dataset.i].role = s.value; redraw(); }; });
+  view.querySelectorAll('.slot-del').forEach(b => { b.onclick = () => { team.splice(+b.dataset.i, 1); redraw(); }; });
+  const add = $('#addHero');
+  if (add) add.onclick = () => { const k = freeKey(team.map(x => x.key)); if (k) team.push({ key: k, role: team[team.length - 1].role }); redraw(); };
   $('#back').onclick = xLeave;
-  $('#toWr').onclick = () => { S.onLeave = null; window.openWardrobe(); };
   $('#go').onclick = async () => {
-    X.run = Exp.newRun(X.hero, Date.now(), X.profile);
-    await xSave();
-    setPresence({ details: 'Expédition', state: `Étage 1 sur ${Exp.FLOORS}` });
-    xRender();
+    if (X.saved && !confirm("Une expédition est en cours : la nouvelle la remplace (l'ancienne compte comme abandonnée). Continuer ?")) return;
+    if (X.saved) { X.meta = Exp.finish(X.meta, { ...X.saved, over: true }); X.saved = null; await xSaveMeta(); }
+    xStartSolo();
+  };
+  const resume = $('#resume');
+  if (resume) resume.onclick = () => xStartSolo(X.saved);
+  const drop = $('#drop');
+  if (drop) drop.onclick = async () => {
+    if (!confirm("Abandonner l'expédition en cours ? Ton score sera quand même compté.")) return;
+    X.meta = Exp.finish(X.meta, { ...X.saved, over: true });
+    X.saved = null;
+    await xSaveMeta();
+    xHub();
+  };
+  $('#create').onclick = () => canSalon() && xOpenRoom(Realtime.roomCode(), true);
+  const code = $('#xCode');
+  code.oninput = () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); };
+  code.onkeydown = e => { if (e.key === 'Enter') $('#join').click(); };
+  $('#join').onclick = () => {
+    const c = code.value.trim();
+    if (c.length !== 6) return toast('Le code fait 6 caractères.');
+    xOpenRoom(c, false);
   };
 }
 
+/* ------------------------------------ Parties ------------------------------------ */
+function xAttach(g) {
+  X.game = g;
+  g.on('change', () => xRender());
+  g.on('dict', items => addToDict(items.map(([id, label, ...all]) => ({ id, label, all }))));
+  g.on('turn', t => { Clip.load(t.audio.url).then(ok => g.loadedTurn(t.i, ok)); });
+  g.on('go', t => xGo(t));
+  g.on('result', () => { clearInterval(X.tick); });
+  g.on('ult', u => {
+    const run = g.state.run;
+    const h = run && run.party[u.hero];
+    if (!h || !h.profile.ultime) return;
+    const bits = [];
+    if (u.heal) bits.push(`+${u.heal} PV`);
+    if (u.guard) bits.push('la prochaine attaque est parée');
+    if (u.boost) bits.push(`prochaine frappe ×${String(u.boost).replace('.', ',')}`);
+    toast(`${h.profile.ultime.icon} ${heroLabel(h)} : ${h.profile.ultime.name} (${bits.join(', ')})`, 3200);
+  });
+  g.on('end', run => xEnded(run));
+  g.on('taken', p => {
+    const it = Wardrobe.item(p.key);
+    toast(`${it ? it.ch.name : 'Ce personnage'} est déjà pris par un autre joueur : choisis-en un autre.`, 3600);
+    const others = Object.entries(g.state.picks).filter(([k]) => k !== g.me.uid).map(([, x]) => x.key);
+    const k = freeKey(others);
+    if (k) { X.roomPick.key = k; g.setPick(xPickPayload()); }
+    X.key = '';
+    xRender();
+  });
+}
+
+async function xStartSolo(saved) {
+  const m = me();
+  const g = new ExpRoom({ room: new LocalRoom(m.uid), me: m, host: true, api, seen: X.seen, mode: 'solo' });
+  X.mode = 'solo';
+  xAttach(g);
+  g.onSave = run => { X.saved = run.over ? null : JSON.parse(JSON.stringify(run)); return xSaveMeta(); };
+  await g.start({});
+  if (saved) {
+    // la sauvegarde appartenait peut-être à un autre compte ou au joueur « moi »
+    for (const h of saved.party) h.owner = m.uid;
+    g.resume(saved);
+  } else {
+    g.soloParty = X.team.map(h => ({ key: h.key, role: h.role, profile: heroProfile(h.key) }));
+    await g.begin(Date.now());
+  }
+  setPresence({ details: 'Expédition', state: `Étage ${g.state.run.floor} sur ${Exp.FLOORS} · ${g.state.run.party.length} héros` });
+  xRender();
+}
+
+async function xOpenRoom(code, host) {
+  const cfg = await api.supabase();
+  if (!cfg) { toast('Connecte-toi au launcher Ednid Factory pour jouer à plusieurs.'); return xHub(); }
+  const m = me();
+  const room = new Realtime.RealtimeRoom({ url: cfg.url, anonKey: cfg.anonKey, accessToken: cfg.accessToken, topic: 'aniquizz-exp:' + code, key: m.uid });
+  const g = new ExpRoom({ room, me: m, host, api, seen: X.seen, mode: 'room' });
+  X.mode = 'room';
+  X.code = code;
+  xAttach(g);
+  view.innerHTML = '<div class="page"><div class="empty"><div class="spinner" style="margin:0 auto 14px"></div>Connexion à la room…</div></div>';
+  try {
+    await g.start({ pick: xPickPayload() });
+  } catch (e) {
+    toast(e.message);
+    X.game = null;
+    return xHub();
+  }
+  $('#roomBadge').textContent = 'Expédition · ' + code;
+  $('#roomBadge').classList.remove('hidden');
+  xRender();
+}
+
+const xPickPayload = () => ({ key: X.roomPick.key, role: X.roomPick.role, profile: heroProfile(X.roomPick.key) });
+
+async function xEnded(run) {
+  Clip.stop();
+  clearInterval(X.tick);
+  const g = X.game;
+  const mine = run.party.find(h => h.owner === (g && g.me.uid)) || run.party[0];
+  const before = Exp.unlockedHeroes(X.meta);
+  X.meta = Exp.finish(X.meta, run, mine && mine.role);
+  const after = Exp.unlockedHeroes(X.meta);
+  X.ended = { run, newRoles: after.filter(r => !before.includes(r)), record: run.score >= (X.meta.bestScore || 0) && run.score > 0 };
+  if (X.mode === 'solo') X.saved = null;
+  await xSaveMeta();
+  // expérience : tous les héros en solo, le sien en room
+  const chars = run.party.filter(h => X.mode === 'solo' || h.owner === (g && g.me.uid)).map(h => Exp.charOf(h.key)).filter(Boolean);
+  xRender();
+  const r = await api.finished({ mode: 'expedition', rounds: run.stats.answered, correct: run.stats.correct, points: run.score, rank: 1, players: run.party.length, chars, won: run.won, bosses: run.stats.bosses });
+  window.notesToast(r);
+  if (r && r.levels && X.ended) {
+    X.ended.levels = r.levels;
+    X.wr = await api.wardrobeGet().catch(() => X.wr);
+    if (S.view === 'exp' && X.key === 'end') xEnd();
+  }
+}
+
+/* ------------------------------------ Rendu ------------------------------------ */
+function xRender() {
+  if (S.view !== 'exp') return;
+  const g = X.game;
+  if (!g) return xHub();
+  const s = g.state;
+  if (s.phase === 'closed') {
+    toast(s.message || 'Room fermée.');
+    xStop();
+    return xHub();
+  }
+  if (s.phase === 'end' && X.ended) return xEnd();
+  if (s.phase === 'lobby') return xLobby();
+  const run = s.run;
+  if (!run) return xLobby();
+  let screen = 'map';
+  if (run.combat || (s.turn && s.turn.phase === 'result' && (s.turn.outcome && (s.turn.outcome.win || s.turn.outcome.dead)))) screen = 'combat';
+  else if (run.reward) screen = 'reward';
+  else if (run.event) screen = 'event';
+  const t = s.turn;
+  const key = screen === 'combat' ? `combat:${t ? t.i : 0}:${t ? t.phase : 'wait'}` : `${screen}:${run.floor}:${run.pos ? run.pos.row + '.' + run.pos.lane : '-'}`;
+  if (X.key === key && screen === 'combat') return xUpdateBattle();
+  if (X.key === key && screen !== 'combat') return;
+  X.key = key;
+  if (screen === 'combat') xBattle();
+  else if (screen === 'reward') xReward();
+  else if (screen === 'event') xEvent();
+  else xMap();
+}
+
+/* ------------------------------------ Lobby ------------------------------------ */
+function xLobby() {
+  X.key = 'lobby';
+  const g = X.game;
+  const s = g.state;
+  const team = g.team();
+  const names = {};
+  for (const p of s.players) names[p.key] = p;
+  view.innerHTML = `<div class="page exp"><div class="setup">
+    <div class="card">
+      <h2>Ton héros</h2>
+      ${heroSlot(X.roomPick, 0, false, Object.entries(s.picks).filter(([k]) => k !== g.me.uid && s.players.some(p => p.key === k)).map(([, x]) => x.key))}
+      <h2 style="margin-top:20px">L'équipe <span class="muted small">· ${team.length} / ${Exp.MAX_PARTY}</span></h2>
+      <div class="room-team">${team.map(k => { const p = s.picks[k]; return `<div class="room-hero">${heroArt(p.key, '', 56)}<div><b>${esc((names[k] || {}).name || '…')}</b>${(names[k] || {}).host ? ' <span class="tag">Hôte</span>' : ''}<div class="muted small">${Exp.HEROES[p.role].icon} ${esc(Exp.HEROES[p.role].name)} · ${esc(itemName(p.key))} · niv. ${(p.profile && p.profile.level) || 1}</div></div></div>`; }).join('') || '<div class="muted">…</div>'}</div>
+      ${s.players.length > team.length ? `<div class="muted small">${s.players.length - team.length} spectateur${s.players.length - team.length > 1 ? 's' : ''}</div>` : ''}
+    </div>
+    <div class="card">
+      <h2>Code de la room</h2>
+      <div class="code-big">${esc(X.code)}</div>
+      <p class="muted small" style="line-height:1.5">Donne ce code à tes amis (Expédition → Rejoindre), ou laisse-les cliquer sur « Rejoindre » sur ton activité dans le launcher. 4 joueurs au plus, un héros chacun.</p>
+      <p class="muted small" style="line-height:1.5">L'hôte choisit la route et les atouts. Chacun gère son héros : son ultime, et la cible quand c'est son tour.</p>
+      <div class="actions" style="justify-content:stretch;flex-direction:column">
+        ${g.isHost ? `<button class="btn primary big" id="start" ${team.length ? '' : 'disabled'}>Partir en expédition</button>` : '<div class="muted" style="text-align:center">L\'hôte lancera l\'expédition.</div>'}
+        <button class="btn ghost" id="leave">Quitter la room</button>
+      </div>
+    </div></div></div>`;
+  const others = Object.entries(s.picks).filter(([k]) => k !== g.me.uid && s.players.some(p => p.key === k)).map(([, x]) => Exp.charOf(x.key));
+  view.querySelectorAll('.hero-pick').forEach(b => { b.onclick = () => window.openCharPicker({ data: X.wr, value: X.roomPick.key, taken: others, title: 'Ton héros', onPick: k => {
+    const before = X.roomPick.key;
+    X.roomPick.key = k;
+    if (g.setPick(xPickPayload()) === false) { X.roomPick.key = before; toast('Ce personnage est déjà pris par un autre joueur.'); }
+    X.key = '';
+    xRender();
+  } }); });
+  view.querySelectorAll('.slot-role').forEach(x => { x.onchange = () => { X.roomPick.role = x.value; g.setPick(xPickPayload()); }; });
+  const st = $('#start');
+  if (st) st.onclick = async () => {
+    if (!S.st.catalogue.playable) return toast('Le catalogue est encore en préparation.');
+    st.disabled = true;
+    await g.begin(Date.now());
+  };
+  $('#leave').onclick = xLeave;
+  setPresence({ details: 'Expédition en room', state: `${team.length} héros sur ${Exp.MAX_PARTY}`, join: { secret: 'EXP-' + X.code } });
+}
+
 /* ------------------------------------ Bandeau ------------------------------------ */
-function xBar() {
-  const r = X.run;
-  const h = Exp.HEROES[r.hero];
-  const p = Exp.heroStats(r.hero, Exp.profileOf(r));
-  const tip = Object.entries(Wardrobe.STATS).map(([id, s]) => `${s.name} ${p[id]}${s.unit}`).join(' · ');
-  const g = (list, cls) => list.map(x => `<span class="gchip ${cls}">${esc(Wardrobe.genreName(x))}</span>`).join('');
+const itemIcons = (h, cls = 'relic') => (h.items || []).map(id => `<span class="${cls}" title="${esc(Exp.RELICS[id].name)} : ${esc(Exp.RELICS[id].desc)}">${Exp.RELICS[id].icon}</span>`).join('');
+
+function xBar(run) {
+  const team = (run.relics || []).map(id => `<span class="relic" title="Équipe · ${esc(Exp.RELICS[id].name)} : ${esc(Exp.RELICS[id].desc)}">${Exp.RELICS[id].icon}</span>`).join('');
   return `<div class="exp-bar">
-    <span class="exp-avatar">${X.avatar || ''}</span><span class="big">${h.icon}</span>
-    <div class="hpwrap" title="${esc(tip)}"><div class="muted small">${esc(p.name ? p.name + ' · ' : '')}${esc(h.name)} · ${r.hp} / ${r.maxHp} PV${r.guard ? ` · 🛡️ garde ×${r.guard}` : ''}${r.boost ? ` · ${esc((p.ultime && p.ultime.icon) || '✨')} prochaine frappe ×${String(r.boost).replace('.', ',')}` : ''}</div><div class="hp"><i style="width:${(r.hp / r.maxHp) * 100}%"></i></div>
-      ${p.ultime ? `<div class="ultbar ${(r.ult || 0) >= Exp.ULT_MAX ? 'full' : ''}" title="Ultime : ${esc(p.ultime.name)} : ${esc(p.ultime.desc)}"><i style="width:${Math.min(100, ((r.ult || 0) / Exp.ULT_MAX) * 100)}%"></i><span>${p.ultime.icon} ${esc(p.ultime.name)} ${Math.round(((r.ult || 0) / Exp.ULT_MAX) * 100)} %</span></div>` : ''}</div>
-    ${p.forts.length || p.faibles.length ? `<div class="bar-genres"><div>💥 ${g(p.forts, 'good')}</div><div>⚠️ ${g(p.faibles, 'bad')}</div></div>` : ''}
-    <div class="relics">${r.relics.map(id => `<span class="relic" title="${esc(Exp.RELICS[id].name)} : ${esc(Exp.RELICS[id].desc)}">${Exp.RELICS[id].icon}</span>`).join('') || '<span class="muted small">Aucun atout</span>'}</div>
+    <div class="party-mini">${run.party.map(h => `<span class="pmw"><span class="pm ${h.ko ? 'ko' : ''}" title="${esc(heroLabel(h))} · ${h.hp} / ${h.maxHp} PV">${heroArt(h.key, 'head', 22)}<i style="width:${(h.hp / h.maxHp) * 100}%"></i></span>${itemIcons(h, 'relic sm')}</span>`).join('')}</div>
+    ${team ? `<div class="relics">${team}</div>` : ''}
     <span class="grow"></span>
-    <span class="tag">Étage ${r.floor} / ${Exp.FLOORS}</span>
-    <b>${r.score} pts</b>
+    ${X.mode === 'room' ? `<span class="tag">Room ${esc(X.code)}</span>` : ''}
+    <span class="tag">Étage ${run.floor} / ${Exp.FLOORS}</span>
+    <b>${run.score} pts</b>
   </div>`;
 }
 
+const xHostNote = what => `<div class="muted" style="text-align:center">L'hôte ${what}…</div>`;
+
 /* ------------------------------------- Carte ------------------------------------- */
 function xMap() {
-  const r = X.run;
+  const g = X.game;
+  const r = g.state.run;
   const next = Exp.nextRooms(r);
   const rows = r.map.length;
   const pos = (row, lane) => ({ x: 15 + lane * 35, y: 92 - (row / (rows - 1)) * 84 });
@@ -137,282 +414,377 @@ function xMap() {
   }
   const nodes = r.map.flatMap((rowList, row) => rowList.map(n => {
     const p = pos(row, n.lane);
-    const can = next.some(x => x.row === row && x.lane === n.lane);
+    const can = g.isHost && next.some(x => x.row === row && x.lane === n.lane);
     const here = r.pos && r.pos.row === row && r.pos.lane === n.lane;
     const done = r.visited.includes(`${r.floor}:${row}:${n.lane}`);
     const room = Exp.ROOMS[n.type];
     return `<button class="node ${n.type} ${can ? 'can' : ''} ${here ? 'here' : ''} ${done ? 'done' : ''}" style="left:${p.x}%;top:${p.y}%" data-row="${row}" data-lane="${n.lane}" ${can ? '' : 'disabled'} title="${room.name}">${room.icon}</button>`;
   })).join('');
   view.innerHTML = `<div class="page exp">
-    ${xBar()}
+    ${xBar(r)}
     <div class="exp-map-wrap">
       <div class="card exp-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${nodes}</div>
       <div class="card exp-side">
         <h2>Étage ${r.floor} : ${['', 'Les Coulisses', 'Le Studio', 'La Grande Scène'][r.floor] || ''}</h2>
-        <p class="muted" style="line-height:1.5">${next.length ? 'Choisis ta prochaine salle sur la carte (en bas, le départ ; en haut, le boss).' : ''}</p>
+        <p class="muted" style="line-height:1.5">${g.isHost ? 'Choisis la prochaine salle sur la carte (en bas, le départ ; en haut, le boss).' : "L'hôte choisit la prochaine salle."}</p>
+        <div class="party-list">${r.party.map(h => `<div class="pl ${h.ko ? 'ko' : ''}">${heroArt(h.key, 'head', 30)}<div class="grow"><b>${esc(heroLabel(h))}</b> <span class="muted small">${Exp.HEROES[h.role].icon} ${esc(Exp.HEROES[h.role].name)}</span><div class="hp"><i style="width:${(h.hp / h.maxHp) * 100}%"></i></div></div><span class="small">${h.ko ? 'KO' : `${h.hp} / ${h.maxHp}`}</span></div>`).join('')}</div>
         <div class="legend">${Object.values(Exp.ROOMS).map(x => `<span>${x.icon} ${x.name}</span>`).join('')}</div>
         <div class="note">Génériques : ${['', 'surtout faciles', 'surtout moyens', 'moyens et difficiles'][r.floor]} ; plus durs contre les élites et le boss.</div>
         <div class="actions" style="justify-content:flex-start">
-          <button class="btn ghost" id="pause">Sauvegarder et quitter</button>
-          <button class="btn ghost" id="giveup">Abandonner</button>
+          ${X.mode === 'solo' ? '<button class="btn ghost" id="pause">Sauvegarder et quitter</button>' : '<button class="btn ghost" id="pause">Quitter la room</button>'}
+          ${g.isHost ? '<button class="btn ghost" id="giveup">Abandonner</button>' : ''}
         </div>
       </div>
     </div>
   </div>`;
-  view.querySelectorAll('.node.can').forEach(b => {
-    b.onclick = async () => {
-      Exp.enter(r, +b.dataset.row, +b.dataset.lane);
-      await xSave();
-      xRender();
-    };
-  });
-  $('#pause').onclick = async () => { await xSave(); xLeave(); };
-  $('#giveup').onclick = async () => {
-    if (!confirm("Abandonner l'expédition ? Ton score sera quand même compté.")) return;
-    r.over = true;
-    await xFinish();
-  };
+  view.querySelectorAll('.node.can').forEach(b => { b.onclick = () => g.act('room', { row: +b.dataset.row, lane: +b.dataset.lane }); });
+  $('#pause').onclick = xLeave;
+  const gu = $('#giveup');
+  if (gu) gu.onclick = () => { if (confirm("Abandonner l'expédition ? Le score sera quand même compté.")) g.act('giveup'); };
 }
 
 /* -------------------------------- Événement, récompense -------------------------------- */
 function xEvent() {
-  const e = X.run.event;
-  view.innerHTML = `<div class="page exp">${xBar()}
+  const g = X.game;
+  const e = g.state.run.event;
+  view.innerHTML = `<div class="page exp">${xBar(g.state.run)}
     <div class="card exp-panel"><div class="big-ico">${e.kind === 'repos' ? '🔥' : '❓'}</div><h2>${e.kind === 'repos' ? 'Repos' : 'Mystère'}</h2><p>${esc(e.text)}</p>
-    <div class="actions" style="justify-content:center"><button class="btn primary big" id="ok">Continuer</button></div></div></div>`;
-  $('#ok').onclick = async () => { Exp.closeEvent(X.run); await xSave(); xRender(); };
+    <div class="actions" style="justify-content:center">${g.isHost ? '<button class="btn primary big" id="ok">Continuer</button>' : xHostNote('reprend la route')}</div></div></div>`;
+  const ok = $('#ok');
+  if (ok) ok.onclick = () => g.act('event');
 }
 
 function xReward() {
-  const rw = X.run.reward;
+  const g = X.game;
+  const run = g.state.run;
+  const rw = run.reward;
   const title = { combat: 'Victoire !', elite: 'Élite vaincue !', boss: 'Boss vaincu !', tresor: 'Un trésor !', mystere: 'Mystère' }[rw.from] || 'Récompense';
-  const sub = rw.text || (rw.from === 'boss' ? `Tu montes à l'étage ${X.run.floor + 1} et récupères ${rw.heal} PV. Choisis un atout :` : rw.relics.length ? 'Choisis un atout :' : '');
-  view.innerHTML = `<div class="page exp">${xBar()}
+  const pct = Math.round((rw.heal || 0) * 100);
+  const sel = X.rewardPick && rw.relics.includes(X.rewardPick) ? X.rewardPick : null;
+  const sub = rw.text || (rw.from === 'boss' ? `L'équipe monte à l'étage ${run.floor + 1}, récupère ${pct} % de ses PV et les héros KO se relèvent. Les objets de cet étage sont rendus ; celui que tu choisis maintenant part avec son porteur.` : rw.relics.length ? `Choisis un objet, puis le héros qui le portera jusqu'au boss de l'étage${g.isHost ? '' : " (l'hôte décide)"}.` : '');
+  const heroCards = sel ? `<div class="muted small cp-step" style="text-align:center">Qui porte ${esc(Exp.RELICS[sel].name)} ?</div>
+    <div class="holder-choice">${run.party.map((h, i) => {
+      const ok = rw.next ? !h.ko || true : Exp.canHold(run, i, sel);
+      const why = h.ko && !rw.next ? 'KO' : (h.items || []).includes(sel) ? 'Déjà porté' : (h.items || []).length >= Exp.MAX_ITEMS && !rw.next ? `${Exp.MAX_ITEMS} objets max` : '';
+      return `<button class="holder" data-hero="${i}" ${ok && !why && g.isHost ? '' : 'disabled'}>${heroArt(h.key, '', 56)}<b>${esc(heroLabel(h))}</b><span class="holder-items">${itemIcons(h, 'relic sm') || '<span class="muted small">Aucun objet</span>'}</span>${why ? `<span class="muted small">${why}</span>` : ''}</button>`;
+    }).join('')}</div>` : '';
+  view.innerHTML = `<div class="page exp">${xBar(run)}
     <div class="card exp-panel">
       <div class="big-ico">${rw.from === 'boss' ? '👑' : rw.from === 'tresor' ? '🎁' : rw.from === 'mystere' ? '❓' : '🏆'}</div>
       <h2>${title}</h2>
       ${sub ? `<p>${esc(sub)}</p>` : ''}
-      ${rw.relics.length ? `<div class="relic-choice">${rw.relics.map(id => `<button class="relic-card ${Exp.RELICS[id].rare ? 'rare' : ''}" data-id="${id}"><span class="big">${Exp.RELICS[id].icon}</span><b>${esc(Exp.RELICS[id].name)}</b><span class="muted small">${esc(Exp.RELICS[id].desc)}</span>${Exp.RELICS[id].rare ? '<span class="tag">Rare</span>' : ''}</button>`).join('')}</div>` : `<p>Tu récupères ${rw.heal} PV.</p>`}
-      <div class="actions" style="justify-content:center"><button class="btn ${rw.relics.length ? 'ghost' : 'primary big'}" id="skipRw">${rw.relics.length ? 'Ne rien prendre' : 'Continuer'}</button></div>
+      ${rw.relics.length ? `<div class="relic-choice">${rw.relics.map(id => `<button class="relic-card ${Exp.RELICS[id].rare ? 'rare' : ''} ${id === sel ? 'on' : ''}" data-id="${id}" ${g.isHost ? '' : 'disabled'}><span class="big">${Exp.RELICS[id].icon}</span><b>${esc(Exp.RELICS[id].name)}</b><span class="muted small">${esc(Exp.RELICS[id].desc)}</span>${Exp.RELICS[id].rare ? '<span class="tag">Rare</span>' : ''}</button>`).join('')}</div>${heroCards}` : `<p>L'équipe récupère ${pct} % de ses PV.</p>`}
+      <div class="actions" style="justify-content:center">${g.isHost ? `<button class="btn ${rw.relics.length ? 'ghost' : 'primary big'}" id="skipRw">${rw.relics.length ? 'Ne rien prendre' : 'Continuer'}</button>` : xHostNote('choisit')}</div>
     </div></div>`;
-  const take = async id => {
-    const boss = rw.from === 'boss';
-    Exp.takeReward(X.run, id);
-    await xSave();
-    if (boss) setPresence({ details: 'Expédition', state: `Étage ${X.run.floor} sur ${Exp.FLOORS}` });
-    xRender();
-  };
-  view.querySelectorAll('.relic-card').forEach(b => { b.onclick = () => take(b.dataset.id); });
-  $('#skipRw').onclick = () => take(null);
+  view.querySelectorAll('.relic-card').forEach(b => { b.onclick = () => { X.rewardPick = b.dataset.id; xReward(); }; });
+  view.querySelectorAll('.holder').forEach(b => { b.onclick = () => { g.act('reward', { id: sel, hero: +b.dataset.hero }); X.rewardPick = null; }; });
+  const sk = $('#skipRw');
+  if (sk) sk.onclick = () => { X.rewardPick = null; g.act('reward', { id: null }); };
 }
 
 /* ------------------------------------ Combat ------------------------------------ */
-function xCombat() {
-  const r = X.run;
-  const c = r.combat || (X.turn && X.turn.combat); // ennemi vaincu : on l'affiche encore
-  const e = c.enemy;
-  const t = X.turn;
-  let stage;
+// Disposition inspirée du donjon du Nexus (AnimeMusicQuiz) : ennemis en bas à gauche, héros en bas
+// à droite, l'extrait et la réponse en haut au centre, l'ordre des tours à côté, l'équipe en haut à droite.
+
+// Le dernier état de combat connu (l'ennemi vaincu reste affiché pendant le résultat)
+function battleState() {
+  const s = X.game.state;
+  const run = s.run;
+  if (run.combat) { X.lastCombat = JSON.parse(JSON.stringify(run.combat)); return run.combat; }
+  return X.lastCombat || { enemies: [], turn: 0, target: 0 };
+}
+
+const myHero = (run, i) => run.party[i] && (X.mode === 'solo' || run.party[i].owner === X.game.me.uid);
+const curOutcome = () => { const t = X.game.state.turn; return t && t.phase === 'result' ? t.outcome : null; };
+
+function heroesHtml() {
+  const s = X.game.state;
+  const run = s.run;
+  const c = battleState();
+  const t = s.turn;
+  const o = curOutcome();
+  return run.party.map((h, i) => {
+    const active = o ? o.actor === i : run.combat && c.turn === i && !h.ko;
+    const hurt = o && o.attacks.filter(a => a.hero === i);
+    const acted = o && o.actor === i && t.ok;
+    const pose = acted ? 'right' : hurt && hurt.some(a => a.taken) ? 'wrong' : '';
+    const fx = [];
+    if (acted) fx.push(`<span class="pop dmg">-${o.dealt}</span>`);
+    if (hurt) for (const a of hurt) fx.push(a.dodged ? '<span class="pop good">Esquive !</span>' : a.guarded ? '<span class="pop good">Paré !</span>' : `<span class="pop hurt">-${a.taken}</span>`);
+    if (o && o.actor === i && o.heal) fx.push(`<span class="pop good">+${o.heal}</span>`);
+    const u = h.profile.ultime;
+    const ready = Exp.canUlt(run, i);
+    const ultPct = Math.round(((h.ult || 0) / Exp.ULT_MAX) * 100);
+    const res = t && t.phase === 'result' && t.results && X.mode === 'room' ? t.results[h.owner] : null;
+    const answered = t && t.phase === 'play' && t.answered && t.answered[h.owner] && X.mode === 'room';
+    return `<div class="nx-unit hero ${active ? 'active' : ''} ${h.ko ? 'ko' : ''} ${hurt && hurt.some(a => a.taken) ? 'shake' : ''}" data-i="${i}">
+      <div class="nx-card">
+        ${heroArt(h.key, pose, 150)}
+        <div class="pops">${fx.join('')}</div>
+        ${answered ? '<span class="nx-flag good">✓</span>' : ''}${res ? `<span class="nx-flag ${res.ok ? 'good' : 'bad'}" title="${esc(res.text || '—')}">${res.ok ? '✓' : '✗'}</span>` : ''}
+        ${u ? `<div class="nx-ult ${ready ? 'full' : ''}" title="${esc(u.name)} : ${esc(u.desc)}"><i style="height:${Math.min(100, ultPct)}%"></i></div>` : ''}
+        ${u && ready && myHero(run, i) ? `<button class="btn ult-btn ready nx-ultbtn" data-ult="${i}" title="${esc(u.desc)}">${u.icon} ${esc(u.name)}</button>` : ''}
+        ${(h.items || []).length ? `<div class="nx-items">${itemIcons(h, 'relic sm')}</div>` : ''}
+      </div>
+      <div class="nx-plate">
+        <span class="nx-head">${heroArt(h.key, 'head', 30)}</span>
+        <span class="nx-hp"><b>${h.ko ? 'KO' : h.hp}</b></span>
+        <span class="nx-name">${esc(heroLabel(h))}</span>
+        <i class="nx-bar" style="width:${(h.hp / h.maxHp) * 100}%"></i>
+      </div>
+      <div class="nx-sub">niv. ${h.profile.level || 1} · ${Exp.HEROES[h.role].icon} ${esc(Exp.HEROES[h.role].name)}${h.guard ? ' · 🛡️' : ''}${h.boost ? ` · ✨×${String(h.boost).replace('.', ',')}` : ''}</div>
+    </div>`;
+  }).join('');
+}
+
+function foesHtml() {
+  const s = X.game.state;
+  const run = s.run;
+  const c = battleState();
+  const t = s.turn;
+  const o = curOutcome();
+  const canTarget = run.combat && (X.game.isHost || myHero(run, c.turn));
+  return c.enemies.map((e, i) => {
+    const dead = e.hp <= 0;
+    const hit = o && t.ok && o.target === i;
+    const attacking = o && o.attacks.some(a => a.enemy === i);
+    const pose = dead ? 'vaincu' : attacking ? 'attaque' : e.cd <= 1 ? 'pret' : 'base';
+    return `<button class="nx-unit foe ${e.kind} ${dead ? 'dead' : ''} ${c.target === i && !dead ? 'target' : ''} ${hit ? 'hit' : ''} ${attacking ? 'lunge' : ''}" data-i="${i}" ${canTarget && !dead ? '' : 'disabled'} title="${esc(Exp.TRAITS[e.trait] || e.name)}">
+      <div class="nx-card">${enemyArt(e, pose)}<div class="pops">${hit ? `<span class="pop dmg">-${o.dealt}${o.crit ? ' ⚡' : ''}</span>` : ''}</div>${c.target === i && !dead ? '<span class="nx-target">🎯</span>' : ''}</div>
+      <div class="nx-plate">
+        <span class="nx-head enemy">${dead ? '✕' : `<b class="nx-cd ${e.cd <= 1 ? 'soon' : ''}" title="Attaque quand l'équipe rate ${e.cd} extrait${e.cd > 1 ? 's' : ''}">${e.cd}</b>`}</span>
+        <span class="nx-hp"><b>${dead ? 0 : e.hp}</b></span>
+        <span class="nx-name">${esc(e.name)}</span>
+        <i class="nx-bar foe" style="width:${(e.hp / e.maxHp) * 100}%"></i>
+      </div>
+      <div class="nx-sub">${e.kind === 'boss' ? 'Boss · ' : e.kind === 'elite' ? 'Élite · ' : ''}attaque ${e.atk}</div>
+    </button>`;
+  }).join('');
+}
+
+// Ordre des prochains tours (têtes des héros encore debout)
+function orderHtml() {
+  const run = X.game.state.run;
+  const c = battleState();
+  const n = run.party.length;
+  const out = [];
+  for (let k = 0; k < n && out.length < 4; k++) {
+    const i = (c.turn + k) % n;
+    const h = run.party[i];
+    if (h && !h.ko) out.push(`<span class="nx-ord ${k === 0 ? 'now' : ''}" title="${esc(heroLabel(h))}">${heroArt(h.key, 'head', 30)}</span>`);
+  }
+  return out.join('');
+}
+
+// Équipe en haut à droite : nom, objets portés
+function partyHtml() {
+  const run = X.game.state.run;
+  return run.party.map(h => `<div class="nx-pl ${h.ko ? 'ko' : ''}">
+    <div class="nx-pl-bar"><b>${esc(heroLabel(h))}</b><span>${(h.items || []).length ? itemIcons(h, 'relic sm') : 'Aucun objet'}</span></div>
+    <span class="nx-pl-ico">${heroArt(h.key, 'head', 34)}</span>
+  </div>`).join('');
+}
+
+// Petit encadré à gauche : le générique précédent
+function prevHtml() {
+  const p = X.prevClip;
+  if (!p) return '<div class="nx-q">?</div>';
+  return `${p.cover ? `<img src="${esc(p.cover)}" alt="">` : '<div class="nx-q">?</div>'}<div class="nx-prev-t">${esc(p.title)}</div>`;
+}
+
+function xStageHtml() {
+  const g = X.game;
+  const s = g.state;
+  const run = s.run;
+  const t = s.turn;
+  const c = battleState();
+  const actor = run.party[c.turn];
   if (!t || t.phase === 'loading') {
-    stage = `<div class="spinner"></div><div class="loading-text">${t && t.error ? esc(t.error) : c.turns ? 'Prochain extrait…' : `${c.ambush ? 'Embuscade ! ' : ''}${esc(e.name)} approche…`}</div>`;
-  } else if (t.phase === 'play') {
-    const hints = [];
-    if (Exp.has(r, 'partition') && t.info.year) hints.push(`📜 ${t.info.year}`);
-    if (Exp.has(r, 'initiale')) { const m = mainTitle(t.info.titles); if (m) hints.push(`🔎 ${esc(m.trim()[0].toUpperCase())}…`); }
-    stage = `
+    return `<div class="nx-loading">${s.message ? esc(s.message) : t ? 'Chargement…' : `${c.ambush ? 'Embuscade ! ' : ''}${c.enemies.map(e => esc(e.name)).join(', ')}`}</div>`;
+  }
+  if (t.phase === 'play') {
+    return `
+      <div class="turn-label">Tour de <b>${esc(heroLabel(actor))}</b>${run.combat && c.enemies[c.target] ? ` · cible : ${esc(c.enemies[c.target].name)}` : ''}</div>
       <div class="timer small"><svg viewBox="0 0 100 100"><defs><linearGradient id="tgrad"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--cyan)"/></linearGradient></defs>
         <circle class="track" cx="50" cy="50" r="44"/><circle class="bar" id="tbar" cx="50" cy="50" r="44" stroke-dasharray="276.5" stroke-dashoffset="0"/></svg>
         <div class="num" id="tnum">${t.duration}</div></div>
-      ${hints.length ? `<div class="pills" style="margin:0">${hints.map(h => `<span class="pill">${h}</span>`).join('')}</div>` : ''}
-      <div class="answer-box">
-        <div class="sugg hidden" id="sugg"></div>
-        <input id="answer" placeholder="Quel est cet animé ? (une seule réponse)" autocomplete="off" spellcheck="false">
-      </div>
-      <div style="display:flex;gap:8px">
-        <button class="btn ghost" id="skip">Je ne sais pas</button>
-        ${Exp.has(r, 'joker') && !c.jokerUsed ? '<button class="btn" id="joker">🃏 Joker</button>' : ''}
-        ${xUltButton()}
-      </div>`;
-  } else if (t.phase === 'result') {
-    const o = t.outcome;
-    const th = t.info.theme || {};
-    stage = `<div class="exp-result">
-      <img src="${esc(t.info.cover || '')}" alt="">
+      <div class="eq">${'<span></span>'.repeat(7)}</div>
+      ${t.hints && t.hints.length ? `<div class="pills" style="margin:0">${t.hints.map(h => `<span class="pill">${esc(h)}</span>`).join('')}</div>` : ''}`;
+  }
+  const o = t.outcome || { attacks: [] };
+  const info = t.info || {};
+  const th = info.theme || {};
+  const who = h => heroLabel(h) || 'Le héros';
+  const a = run.party[o.actor];
+  const foe = c.enemies[o.target];
+  let verdict;
+  if (o.joker) verdict = '🃏 Joker : extrait passé';
+  else if (t.ok) verdict = `${esc(who(a))} frappe ${foe ? esc(foe.name) : "l'ennemi"} : -${o.dealt}${o.crit ? ' (critique !)' : ''}${o.assist ? ` · 🤝 ${o.assist + 1} joueurs ont trouvé` : ''}${o.killed && foe ? ' · vaincu !' : ''}`;
+  else if (o.saved) verdict = '🍀 Seconde chance : les ennemis ne bougent pas';
+  else if (!o.attacks.length) verdict = 'Raté… les ennemis se rapprochent';
+  else verdict = 'Raté : les ennemis attaquent';
+  const hits = o.attacks.map(x => {
+    const e = c.enemies[x.enemy];
+    const h = run.party[x.hero];
+    return `<div class="small">${esc(e ? e.name : '?')} → ${esc(who(h))} : ${x.dodged ? '💨 esquive' : x.guarded ? '🛡️ paré' : `-${x.taken}${x.weak.length ? ' (point faible)' : ''}${x.ko ? ' · KO !' : ''}`}</div>`;
+  }).join('');
+  const fx = [];
+  if (o.strong && o.strong.length) fx.push(`<span class="fx good">💥 Super efficace ! (${esc(o.strong.map(Wardrobe.genreName).join(', '))})</span>`);
+  if (o.boosted) fx.push('<span class="fx ult">✨ Ultime !</span>');
+  if (o.protectedBy != null) fx.push('<span class="fx bad">🪨 Protégé par la brute : -30 %</span>');
+  return `<div class="nx-result">
+      ${info.cover ? `<img src="${esc(info.cover)}" alt="">` : ''}
       <div>
-        <div class="verdict ${t.ok ? 'ok' : 'ko'}">${o.joker ? '🃏 Joker : extrait passé' : t.ok ? `${o.crit ? '⚡ Critique ! ' : ''}-${o.dealt} PV à l'ennemi` : o.saved ? '🍀 Seconde chance : aucun dégât' : `Raté : tu perds ${o.taken} PV`}</div>
-        ${o.heal ? `<div class="muted">🦇 +${o.heal} PV</div>` : ''}
-        ${xEffects(o)}
-        <h2>${esc(mainTitle(t.info.titles))}</h2>
-        <div class="song">${esc(Quiz.themeLabel(th))} · <b>« ${esc(th.song || '')} »</b>${(th.artists || []).length ? ` — ${esc(th.artists.map(a => a.name).join(', '))}` : ''}</div>
-        <div class="pills"><span class="pill ${t.level}">${Quiz.LEVEL_NAMES[t.level] || ''}</span>${(t.info.genres || []).map(x => `<span class="pill gpill ${o.strong.includes(x) ? 'good' : o.weak.includes(x) ? 'bad' : ''}">${esc(Wardrobe.genreName(x))}</span>`).join('')}${franchisePill(t.info)}${t.text ? `<span class="pill">Ta réponse : ${esc(t.text)}</span>` : ''}</div>
-      </div></div>
-      <button class="btn primary" id="cont">${o.killed || o.dead || !X.run.combat ? 'Continuer' : 'Extrait suivant'}</button>`;
+        <div class="verdict ${t.ok ? 'ok' : 'ko'}">${verdict}</div>
+        ${fx.length ? `<div class="fxs">${fx.join('')}</div>` : ''}
+        ${hits ? `<div class="hits">${hits}</div>` : ''}
+        <div class="song">${esc(Quiz.themeLabel(th))} · <b>« ${esc(th.song || '')} »</b>${(th.artists || []).length ? ` — ${esc(th.artists.map(x => x.name).join(', '))}` : ''}</div>
+        <div class="pills">${(info.genres || []).map(x => `<span class="pill gpill">${esc(Wardrobe.genreName(x))}</span>`).join('')}${franchisePill(info)}</div>
+      </div></div>`;
+}
+
+// Barre de réponse sous le grand encadré
+function xAnswerHtml() {
+  const g = X.game;
+  const s = g.state;
+  const run = s.run;
+  const t = s.turn;
+  const c = battleState();
+  if (t && t.phase === 'play') {
+    return `<div class="answer-box nx-answer"><div class="sugg hidden" id="sugg"></div><input id="answer" placeholder="Nom de l'animé" autocomplete="off" spellcheck="false" value="${esc(t.myAnswer || '')}"></div>
+      <div class="nx-actions"><span class="muted small" id="sent">${t.myAnswer ? `Réponse : <b>${esc(t.myAnswer)}</b>${X.mode === 'room' ? ' (modifiable)' : ''}` : X.mode === 'room' ? 'Tout le monde répond.' : ''}</span><span class="grow"></span>
+        ${Exp.has(run, 'joker') && run.combat && !run.combat.jokerUsed && (g.isHost || myHero(run, c.turn)) ? '<button class="btn small-btn" id="joker">🃏 Joker</button>' : ''}
+        <button class="btn ghost small-btn" id="skip">Je ne sais pas</button></div>`;
   }
-  view.innerHTML = `<div class="page exp">${xBar()}
-    <div class="exp-fight">
-      <div class="card enemy ${e.kind} ${t && t.phase === 'result' && t.ok ? 'hit' : ''}">
-        <div class="tag">${{ combat: 'Combat', elite: 'Élite', boss: 'Boss' }[e.kind]}</div>
-        <div class="enemy-ico">${e.icon}</div>
-        <h2>${esc(e.name)}</h2>
-        <div class="hp enemy-hp"><i style="width:${(e.hp / e.maxHp) * 100}%"></i></div>
-        <div class="muted small">${e.hp} / ${e.maxHp} PV · attaque ${e.atk}</div>
-        ${c.streak > 1 ? `<div class="tag" style="margin-top:8px">🔥 ${c.streak} d'affilée</div>` : ''}
+  if (t && t.phase === 'result') {
+    const o = t.outcome || {};
+    const last = o.win || o.dead || !run.combat;
+    const canNext = X.mode === 'solo' || g.isHost;
+    return `<div class="nx-answer done">${X.mode === 'solo' && t.myAnswer ? `Ta réponse : <b>${esc(t.myAnswer)}</b>` : '&nbsp;'}</div>
+      <div class="nx-actions"><span class="grow"></span>${canNext ? `<button class="btn primary small-btn" id="cont">${o.dead ? 'Voir le bilan' : last ? 'Continuer' : 'Extrait suivant'}</button>` : '<span class="muted small">Extrait suivant dans un instant…</span>'}</div>`;
+  }
+  return '<div class="nx-answer done muted">Nom de l\'animé</div>';
+}
+
+function xBattle() {
+  const g = X.game;
+  const run = g.state.run;
+  const c = battleState();
+  const t = g.state.turn;
+  const title = t && t.phase === 'result' && t.info ? mainTitle(t.info.titles) : '?';
+  view.innerHTML = `<div class="nexus ${c.kind || ''}">
+    <div class="nx-top-left"><button class="nx-exit" id="nxExit">${X.mode === 'solo' ? 'Quitter' : 'Quitter la room'}</button><span class="nx-floor">Étage ${run.floor} / ${Exp.FLOORS} · ${run.score} pts${X.mode === 'room' ? ` · ${esc(X.code)}` : ''}</span></div>
+    <div class="nx-party" id="nxParty">${partyHtml()}</div>
+    <div class="nx-center">
+      <div class="nx-title">${esc(title)}</div>
+      <div class="nx-row">
+        <div class="nx-prev">${prevHtml()}</div>
+        <div class="nx-screen" id="bStage">${xStageHtml()}</div>
+        <div class="nx-order" id="nxOrder">${orderHtml()}</div>
       </div>
-      <section class="stage exp-stage ${t && t.phase === 'result' && !t.ok && !t.outcome.saved && !t.outcome.joker ? 'hurt' : ''}">${stage}
-        <div class="attrib"><span>Extraits : <button class="link" id="atLink">AnimeThemes.moe</button></span><span class="grow"></span><span>Génériques ${esc(Quiz.LEVEL_NAMES[c.level] || '').toLowerCase()}s</span></div>
-      </section>
-    </div></div>`;
+      <div class="nx-answer-wrap" id="nxAnswer">${xAnswerHtml()}</div>
+      <div class="nx-attrib">Extraits : <button class="link" id="atLink">AnimeThemes.moe</button> · génériques ${esc(Quiz.LEVEL_NAMES[c.level] || '').toLowerCase()}s</div>
+    </div>
+    <div class="nx-field">
+      <div class="nx-foes" id="bFoes">${foesHtml()}</div>
+      <div class="nx-ring"></div>
+      <div class="nx-heroes" id="bHeroes">${heroesHtml()}</div>
+    </div>
+  </div>`;
   $('#atLink').onclick = () => api.openExternal('https://animethemes.moe/');
-  if (!t) xNextTurn();
-  else if (t.phase === 'play') xBindPlay();
-  else if (t.phase === 'result') $('#cont').onclick = xAfterTurn;
+  $('#nxExit').onclick = () => {
+    if (X.mode === 'room' && !confirm('Quitter la room ?')) return;
+    xLeave();
+  };
+  xBindBattle();
+  if (t && t.phase === 'play') xBindPlay();
+  if (t && t.phase === 'result' && t.info) X.prevClip = { title: mainTitle(t.info.titles), cover: t.info.cover || '' };
+  setPresence({ details: X.mode === 'room' ? 'Expédition en room' : 'Expédition', state: `Étage ${run.floor} · combat`, ...(X.mode === 'room' ? { join: { secret: 'EXP-' + X.code } } : {}) });
 }
 
-// Forces, faiblesses, esquive, ultime… : ce qui a joué sur ce tour
-function xEffects(o) {
-  const p = Exp.profileOf(X.run || {});
-  const tags = [];
-  if (o.strong && o.strong.length) tags.push(`<span class="fx good">💥 Super efficace ! (${esc(o.strong.map(Wardrobe.genreName).join(', '))})</span>`);
-  if (o.boosted) tags.push(`<span class="fx ult">${esc((p.ultime && p.ultime.icon) || '✨')} ${esc((p.ultime && p.ultime.name) || 'Ultime')} !</span>`);
-  if (o.dodged) tags.push('<span class="fx good">💨 Esquive ! Aucun dégât</span>');
-  if (o.guarded) tags.push(`<span class="fx good">🛡️ ${esc((p.ultime && p.ultime.name) || 'Garde')} : aucun dégât</span>`);
-  if (o.weak && o.weak.length && !o.dodged && !o.guarded && !o.saved) tags.push(`<span class="fx bad">⚠️ Point faible ! (${esc(o.weak.map(Wardrobe.genreName).join(', '))})</span>`);
-  return tags.length ? `<div class="fxs">${tags.join('')}</div>` : '';
+// Mise à jour sans toucher à la saisie (réponses des autres, ultime, cible)
+function xUpdateBattle() {
+  const h = $('#bHeroes'), f = $('#bFoes'), o = $('#nxOrder'), p = $('#nxParty');
+  if (h) h.innerHTML = heroesHtml();
+  if (f) f.innerHTML = foesHtml();
+  if (o) o.innerHTML = orderHtml();
+  if (p) p.innerHTML = partyHtml();
+  const t = X.game.state.turn;
+  if (t && t.phase === 'loading' && X.game.state.message) { const l = view.querySelector('.nx-loading'); if (l) l.textContent = X.game.state.message; }
+  xBindBattle();
 }
 
-function xUltButton() {
-  const p = Exp.profileOf(X.run);
-  if (!p.ultime) return '';
-  const pct = Math.round(((X.run.ult || 0) / Exp.ULT_MAX) * 100);
-  const ok = Exp.canUlt(X.run);
-  return `<button class="btn ult-btn ${ok ? 'ready' : ''}" id="ult" ${ok ? '' : 'disabled'} title="${esc(p.ultime.desc)}">${p.ultime.icon} ${esc(p.ultime.name)}${ok ? '' : ` · ${pct} %`}</button>`;
+function xBindBattle() {
+  const g = X.game;
+  view.querySelectorAll('.nx-unit.foe:not([disabled])').forEach(b => { b.onclick = () => g.act('target', { i: +b.dataset.i }); });
+  view.querySelectorAll('[data-ult]').forEach(b => { b.onclick = e => { e.stopPropagation(); g.act('ult', { hero: +b.dataset.ult }); }; });
+  const cont = $('#cont');
+  if (cont) cont.onclick = () => { cont.disabled = true; g.act('next'); };
 }
 
-// Ultime pendant l'extrait : on met à jour le bandeau sans relancer l'extrait
-async function xUseUlt() {
-  const p = Exp.profileOf(X.run);
-  const r = Exp.useUlt(X.run);
-  if (!r) return;
-  const bits = [];
-  if (r.heal) bits.push(`+${r.heal} PV`);
-  if (r.guard) bits.push(r.guard > 1 ? `tes ${r.guard} prochaines erreurs ne coûtent rien` : 'ta prochaine erreur ne coûte rien');
-  if (r.boost) bits.push(`prochaine bonne réponse ×${String(r.boost).replace('.', ',')}`);
-  toast(`${p.ultime.icon} ${p.ultime.name} : ${bits.join(', ')}`, 3200);
-  const bar = view.querySelector('.exp-bar');
-  if (bar) bar.outerHTML = xBar();
-  const b = $('#ult');
-  if (b) b.outerHTML = xUltButton();
-  await xSave();
-}
-
-async function xNextTurn() {
-  const r = X.run;
-  const c = r.combat;
-  const turn = X.turn = { phase: 'loading', combat: c };
-  const settings = { rounds: 4, types: 'both', difficulty: c.level, discovery: 0.25 };
-  for (let attempt = 0; attempt < 3 && X.turn === turn; attempt++) {
-    const p = await api.pick(settings, [{ uid: 'moi', seen: X.seen }]);
-    const list = p.ok ? p.data : [];
-    const fresh = list.filter(x => !r.used.includes(x.animeId));
-    for (const cand of (fresh.length ? fresh : list)) {
-      if (X.turn !== turn) return;
-      const a = await api.audio(cand.animeId, cand.slug);
-      if (!a.ok || !a.data || !a.data.url) continue;
-      const info = await api.reveal(cand.animeId, cand.slug);
-      if (!info) continue;
-      if (!(await Clip.load(a.data.url))) continue;
-      if (X.turn !== turn) return;
-      Exp.useAnime(r, cand.animeId);
-      Object.assign(turn, { phase: 'play', cand, info, level: cand.level, duration: Exp.duration(r), start: 5 + Math.floor(Math.random() * 35) });
-      xCombat();
-      return;
-    }
-  }
-  if (X.turn === turn) { turn.error = "Aucun extrait n'a pu être chargé (connexion ?). Nouvel essai…"; xCombat(); X.next = setTimeout(() => { X.turn = null; xCombat(); }, 4000); }
+function xGo(t) {
+  X.key = '';
+  xRender();
+  Clip.play(t.audio.start, t.duration + 0.5);
 }
 
 function xBindPlay() {
-  const t = X.turn;
+  const g = X.game;
+  const t = g.state.turn;
   const dur = t.duration;
-  t.startedAt = Date.now();
-  const g = bindGuess($('#answer'), $('#sugg'), text => xAnswer(text));
-  $('#skip').onclick = () => xAnswer(null);
+  const input = $('#answer');
+  const gs = bindGuess(input, $('#sugg'), text => {
+    g.answer(text);
+    const sent = $('#sent');
+    if (sent) sent.innerHTML = `Réponse : <b>${esc(text)}</b>${X.mode === 'room' ? ' (modifiable)' : ''}`;
+  });
+  $('#skip').onclick = () => g.skip();
   const j = $('#joker');
-  if (j) j.onclick = () => xAnswer(null, true);
-  const u = $('#ult');
-  if (u) u.onclick = () => xUseUlt();
-  setTimeout(() => { const i = $('#answer'); if (i) i.focus(); }, 30);
-  Clip.play(t.start, dur + 0.5);
+  if (j) j.onclick = () => g.act('joker');
+  setTimeout(() => { if (input) input.focus(); }, 30);
   clearInterval(X.tick);
   X.tick = setInterval(() => {
-    if (X.turn !== t || t.phase !== 'play') return clearInterval(X.tick);
+    const cur = g.state.turn;
+    if (!cur || cur !== t || cur.phase !== 'play') return clearInterval(X.tick);
     const left = Math.max(0, dur * 1000 - (Date.now() - t.startedAt));
     const n = $('#tnum'), b = $('#tbar');
     if (n) n.textContent = Math.ceil(left / 1000);
     if (b) b.setAttribute('stroke-dashoffset', String(276.5 * (1 - left / (dur * 1000))));
     if (!left) {
+      clearInterval(X.tick);
+      gs.close();
       const i = $('#answer');
-      g.close();
-      xAnswer(i && i.value.trim() ? i.value.trim() : null);
+      const v = i && i.value.trim();
+      if (v && v !== t.myAnswer) g.answer(v);
     }
   }, 150);
 }
 
-async function xAnswer(text, joker = false) {
-  const t = X.turn;
-  if (!t || t.phase !== 'play') return;
-  clearInterval(X.tick);
-  t.phase = 'result';
-  const ms = Date.now() - t.startedAt;
-  t.text = text || '';
-  t.ok = !!text && Quiz.isCorrect(text, { titles: t.info.titles, accept: t.info.accept });
-  t.outcome = Exp.resolveTurn(X.run, { ok: t.ok, ms, level: t.level, type: (t.info.theme || {}).type, joker, genres: t.info.genres || [] });
-  if (!t.ok) t.ok = false;
-  if (t.outcome.dead || (X.run.over && X.run.won)) Clip.stop();
-  await xSave();
-  xCombat();
-}
-
-async function xAfterTurn() {
-  Clip.stop();
-  X.turn = null;
-  if (X.run.over) return xFinish();
-  xRender();
-}
-
 /* ------------------------------------- Fin ------------------------------------- */
-async function xFinish() {
-  const before = Exp.unlockedHeroes(X.meta);
-  X.meta = Exp.finish(X.meta, X.run);
-  const after = Exp.unlockedHeroes(X.meta);
-  X.ended = { run: X.run, newHeroes: after.filter(h => !before.includes(h)), record: X.run.score >= X.meta.bestScore && X.run.score > 0 };
-  X.run = null;
-  await xSave();
-  api.finished({ mode: 'expedition', rounds: X.ended.run.stats.answered, correct: X.ended.run.stats.correct, points: X.ended.run.score, rank: 1, players: 1 }).then(r => window.notesToast(r));
-  xRender();
-}
-
 function xEnd() {
-  const { run, newHeroes, record } = X.ended;
+  X.key = 'end';
+  const { run, newRoles, record } = X.ended;
   const s = run.stats;
   view.innerHTML = `<div class="page exp">
     <div class="card exp-panel">
       <div class="big-ico">${run.won ? '🏆' : '💫'}</div>
-      <h2>${run.won ? 'Expédition réussie !' : run.hp <= 0 ? 'Expédition terminée' : 'Expédition abandonnée'}</h2>
-      <p>${run.won ? 'Tu as vaincu les trois boss.' : `Tu es allé jusqu'à l'étage ${run.floor}.`}</p>
+      <h2>${run.won ? 'Expédition réussie !' : run.party.every(h => h.ko) ? 'Expédition terminée' : 'Expédition abandonnée'}</h2>
+      <p>${run.won ? 'Votre équipe a vaincu les trois boss.' : `L'équipe est allée jusqu'à l'étage ${run.floor}.`}</p>
+      <div class="end-team">${run.party.map(h => `<div class="room-hero">${heroArt(h.key, run.won ? 'right' : h.ko ? 'wrong' : '', 56)}<div><b>${esc(heroLabel(h))}</b><div class="muted small">${Exp.HEROES[h.role].icon} ${esc(Exp.HEROES[h.role].name)} · ${h.ko ? 'KO' : `${h.hp} / ${h.maxHp} PV`}</div></div></div>`).join('')}</div>
       <div style="font-size:44px;font-weight:900;margin:6px 0">${run.score} pts</div>
       ${record ? '<div class="tag">Nouveau record !</div>' : ''}
       <div class="facts" style="margin-top:18px">
         <div class="fact"><b>${s.defeated}</b><span>ennemis vaincus</span></div>
-        <div class="fact"><b>${s.correct} / ${s.answered}</b><span>bonnes réponses</span></div>
+        <div class="fact"><b>${s.correct} / ${s.answered}</b><span>extraits trouvés</span></div>
         <div class="fact"><b>${s.damage}</b><span>dégâts infligés</span></div>
       </div>
-      ${newHeroes.length ? `<div class="note" style="font-size:15px">Nouveau héros débloqué : <b>${newHeroes.map(h => Exp.HEROES[h].icon + ' ' + esc(Exp.HEROES[h].name)).join(', ')}</b></div>` : ''}
+      ${X.ended.levels && X.ended.levels.length ? `<div class="xp-gains">${X.ended.levels.map(l => { const ch = Wardrobe.CHARACTERS[l.char]; return `<span class="pill ${l.after > l.before ? 'good' : ''}">${esc(ch ? ch.name : l.char)} : +${l.gained} XP${l.after > l.before ? ` · niveau ${l.after} !` : ` · niv. ${l.after}`}</span>`; }).join('')}</div>` : ''}
+      ${newRoles.length ? `<div class="note" style="font-size:15px">Nouveau rôle débloqué : <b>${newRoles.map(h => Exp.HEROES[h].icon + ' ' + esc(Exp.HEROES[h].name)).join(', ')}</b></div>` : ''}
       <div class="actions" style="justify-content:center">
-        <button class="btn primary big" id="again">Nouvelle expédition</button>
+        <button class="btn primary big" id="again">${X.mode === 'room' ? 'Retour à l\'Expédition' : 'Nouvelle expédition'}</button>
         <button class="btn big" id="home">Accueil</button>
       </div>
     </div></div>`;
-  $('#again').onclick = () => { X.ended = null; xRender(); };
+  $('#again').onclick = () => { X.ended = null; xStop(); xHub(); };
   $('#home').onclick = () => { X.ended = null; xLeave(); };
 }

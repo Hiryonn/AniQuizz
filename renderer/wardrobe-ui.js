@@ -38,12 +38,122 @@ async function equippedArt(size) {
 }
 window.equippedArt = equippedArt;
 
+/* ------------------------- Choix d'un personnage (liste façon Discord) ------------------------- */
+// Icône ronde d'un personnage : la tête (assets …/icone/) si elle est là, sinon l'illustration ou la silhouette
+function charIcon(k, data = W.data) {
+  const art = (data && data.art) || {};
+  const src = art[`${k}@head`] || art[k];
+  if (src) return `<span class="cp-ico"><img src="${esc(src)}" alt=""></span>`;
+  return `<span class="cp-ico svg">${Wardrobe.svg(k, { size: 40 })}</span>`;
+}
+window.charIcon = charIcon;
+
+const ownedIn = (data, c, o) => Wardrobe.CHARACTERS[c].outfits[o].colors.filter(co => (data.owned || []).includes(Wardrobe.key(c, o, co.id)));
+// Coloris à montrer pour un personnage ou une tenue : le porté, sinon le premier possédé, sinon le premier
+function showKey(data, c, o) {
+  const eq = data.equipped || {};
+  const outs = o ? [o] : Object.keys(Wardrobe.CHARACTERS[c].outfits);
+  if (eq.char === c && outs.includes(eq.outfit)) return Wardrobe.key(c, eq.outfit, eq.color);
+  for (const oo of outs) { const m = ownedIn(data, c, oo); if (m.length) return Wardrobe.key(c, oo, m[0].id); }
+  const oo = outs[0];
+  return Wardrobe.key(c, oo, Wardrobe.CHARACTERS[c].outfits[oo].colors[0].id);
+}
+
+/** Liste des personnages (colonne de gauche). taken : personnages déjà pris (grisés). */
+function charListHtml(data, sel, { taken = [], filter = '' } = {}) {
+  const blocked = new Set(taken);
+  const f = filter.trim().toLowerCase();
+  return Object.entries(Wardrobe.CHARACTERS).filter(([, ch]) => !f || ch.name.toLowerCase().includes(f)).map(([c, ch]) => {
+    const n = Object.keys(ch.outfits).reduce((t, o) => t + ownedIn(data, c, o).length, 0);
+    const tot = Object.values(ch.outfits).reduce((t, x) => t + x.colors.length, 0);
+    const off = blocked.has(c);
+    return `<button class="cp-row ${c === sel ? 'on' : ''} ${off ? 'off' : ''}" data-char="${c}" ${off ? 'disabled' : ''}>
+      ${charIcon(showKey(data, c), data)}
+      <span class="cp-name"><b>${esc(ch.name)}</b><span class="muted small">${off ? 'Déjà pris' : `Niv. ${Wardrobe.charLevel(data, c)} · ${n} / ${tot} coloris`}</span></span>
+    </button>`;
+  }).join('') || '<div class="muted small" style="padding:10px">Aucun personnage.</div>';
+}
+
+/** Tenues d'un personnage (vignettes). onlyOwned : tenues sans coloris possédé grisées. */
+function outfitsHtml(data, c, selOutfit, { onlyOwned = false } = {}) {
+  const ch = Wardrobe.CHARACTERS[c];
+  return `<div class="cp-grid">${Object.entries(ch.outfits).map(([o, x]) => {
+    const mine = ownedIn(data, c, o).length;
+    const lock = onlyOwned && !mine;
+    const hasBase = (data.owned || []).includes(Wardrobe.key(c, o, x.colors[0].id));
+    return `<button class="cp-card ${o === selOutfit ? 'on' : ''} ${lock ? 'locked' : ''}" data-outfit="${esc(o)}" ${lock ? 'disabled' : ''}>
+      <span class="cp-art">${avatarArt(showKey(data, c, o), 74, data)}</span>
+      <b>${esc(x.name)}</b>
+      <span class="muted small">${mine ? `${mine} / ${x.colors.length} coloris` : hasBase ? '' : `🎵 ${x.price}`}${lock ? ' · 🔒' : ''}</span>
+    </button>`;
+  }).join('')}</div>`;
+}
+
+/** Coloris d'une tenue. onlyOwned : seuls les coloris possédés sont cliquables. */
+function colorsHtml(data, c, o, selColor, { onlyOwned = false } = {}) {
+  const x = Wardrobe.CHARACTERS[c].outfits[o];
+  const eq = data.equipped || {};
+  return `<div class="cp-grid colors">${x.colors.map((co, i) => {
+    const k = Wardrobe.key(c, o, co.id);
+    const mine = (data.owned || []).includes(k);
+    const lock = onlyOwned && !mine;
+    const price = i === 0 ? x.price : co.price;
+    const worn = eq.char === c && eq.outfit === o && eq.color === co.id;
+    return `<button class="cp-card color ${co.id === selColor ? 'on' : ''} ${mine ? 'mine' : ''} ${lock ? 'locked' : ''}" data-color="${esc(co.id)}" ${lock ? 'disabled' : ''} title="${esc(co.name)}">
+      <span class="cp-art">${avatarArt(k, 60, data)}</span>
+      <span class="small">${esc(co.name)}</span>
+      <span class="small ${mine ? 'muted' : ''}">${mine ? (worn ? 'Porté' : 'À toi') : `🎵 ${price}`}</span>
+    </button>`;
+  }).join('')}</div>`;
+}
+
+/**
+ * Fenêtre de choix d'un héros : personnage à gauche, tenue puis coloris à droite.
+ *   openCharPicker({ data, value: 'perso/tenue/coloris', taken: ['perso'], title, onPick(key) })
+ */
+function openCharPicker({ data, value, taken = [], title = 'Choisis un personnage', onPick }) {
+  const cur = Wardrobe.split(value || '');
+  const st = { char: Wardrobe.CHARACTERS[cur.char] && !taken.includes(cur.char) ? cur.char : Object.keys(Wardrobe.CHARACTERS).find(c => !taken.includes(c)), outfit: null, filter: '' };
+  if (st.char === cur.char) st.outfit = cur.outfit;
+  const root = $('#modalRoot');
+  const close = () => { root.innerHTML = ''; };
+  const draw = () => {
+    const ch = Wardrobe.CHARACTERS[st.char];
+    root.innerHTML = `<div class="modal-bg"><div class="modal cp-modal">
+      <div class="cp-head"><h2>${esc(title)}</h2><span class="grow"></span><button class="icon-btn" id="cpClose" title="Fermer">✕</button></div>
+      <div class="cp-body">
+        <div class="cp-list"><input class="text-input cp-search" id="cpSearch" placeholder="Rechercher…" value="${esc(st.filter)}"><div id="cpRows">${charListHtml(data, st.char, { taken, filter: st.filter })}</div></div>
+        <div class="cp-main">
+          ${ch ? `<div class="cp-title">${charIcon(showKey(data, st.char), data)}<div><h3>${esc(ch.name)}</h3><span class="muted small">Niveau ${Wardrobe.charLevel(data, st.char)}</span></div>
+            ${st.outfit ? `<span class="grow"></span><button class="btn ghost" id="cpBack">← Tenues</button>` : ''}</div>
+          ${st.outfit ? `<div class="muted small cp-step">Tenue ${esc(ch.outfits[st.outfit].name)} · choisis le coloris</div>${colorsHtml(data, st.char, st.outfit, cur.char === st.char && cur.outfit === st.outfit ? cur.color : '', { onlyOwned: true })}`
+            : `<div class="muted small cp-step">Choisis une tenue</div>${outfitsHtml(data, st.char, cur.char === st.char ? cur.outfit : '', { onlyOwned: true })}`}` : ''}
+        </div>
+      </div>
+    </div></div>`;
+    $('#cpClose').onclick = close;
+    root.querySelector('.modal-bg').onclick = e => { if (e.target === e.currentTarget) close(); };
+    const bindRows = () => root.querySelectorAll('.cp-row:not(.off)').forEach(b => { b.onclick = () => { st.char = b.dataset.char; st.outfit = null; draw(); }; });
+    bindRows();
+    const search = $('#cpSearch');
+    search.oninput = () => { st.filter = search.value; $('#cpRows').innerHTML = charListHtml(data, st.char, { taken, filter: st.filter }); bindRows(); };
+    root.querySelectorAll('[data-outfit]').forEach(b => { b.onclick = () => { st.outfit = b.dataset.outfit; draw(); }; });
+    root.querySelectorAll('[data-color]').forEach(b => { b.onclick = () => { close(); onPick(Wardrobe.key(st.char, st.outfit, b.dataset.color)); }; });
+    const back = $('#cpBack');
+    if (back) back.onclick = () => { st.outfit = null; draw(); };
+  };
+  draw();
+}
+window.openCharPicker = openCharPicker;
+
+/* ------------------------------------ Garde-robe ------------------------------------ */
 async function openWardrobe() {
   S.view = 'wardrobe';
   S.onLeave = null;
   W.data = await api.wardrobeGet();
   const e = W.data.equipped;
   W.char = e.char; W.outfit = e.outfit; W.color = e.color;
+  W.filter = '';
   setPresence({ details: 'Garde-robe', state: 'Choisit sa tenue' });
   renderWardrobe();
 }
@@ -59,19 +169,20 @@ function renderWardrobe() {
   const owned = d.owned.includes(k);
   const worn = d.equipped.char === W.char && d.equipped.outfit === W.outfit && d.equipped.color === W.color;
   const why = Wardrobe.cannotBuy(d, k);
-  const count = (c) => Object.entries(Wardrobe.CHARACTERS[c].outfits).reduce((n, [o, x]) => n + x.colors.filter(co => d.owned.includes(Wardrobe.key(c, o, co.id))).length, 0);
-  const total = (c) => Object.values(Wardrobe.CHARACTERS[c].outfits).reduce((n, x) => n + x.colors.length, 0);
+  const lv = Wardrobe.levelOf((d.levels || {})[W.char]);
   view.innerHTML = `<div class="page wardrobe">
     <div class="wr-head">
-      <div><h1>Garde-robe</h1><p class="muted">Gagne des notes en jouant (solo, salon, générique du jour, Expédition) et habille ton personnage.</p></div>
+      <div><h1>Garde-robe</h1><p class="muted">Gagne des notes en jouant (solo, salon, générique du jour, Expédition) et habille tes personnages.</p></div>
       <span class="grow"></span>
       <div class="wallet" title="Notes gagnées depuis le début : ${d.earned}">🎵 <b id="wallet">${d.points}</b> notes</div>
       <button class="btn ghost" id="back">Accueil</button>
     </div>
-    <div class="wr-body">
+    <div class="wr-body three">
+      <div class="card cp-list wr-list"><input class="text-input cp-search" id="wrSearch" placeholder="Rechercher un personnage…" value="${esc(W.filter || '')}"><div id="wrRows">${charListHtml(d, W.char, { filter: W.filter || '' })}</div></div>
       <div class="card wr-stage">
-        <div class="wr-art ${owned ? '' : 'preview'}">${avatarArt(k, 240)}</div>
-        <h2>${esc(ch.name)}</h2>
+        <div class="wr-art ${owned ? '' : 'preview'}">${avatarArt(k, 200)}</div>
+        <h2>${esc(ch.name)} <span class="tag">Niv. ${lv.level}</span></h2>
+        ${lv.max ? '<div class="muted small">Niveau maximum</div>' : `<div class="lvl" style="justify-content:center"><div class="xpbar"><i style="width:${(lv.into / lv.need) * 100}%"></i></div><span class="muted small">${lv.into} / ${lv.need} XP · gagnée en Expédition</span></div>`}
         <div class="muted">${esc(of.name)} · ${esc(it.co.name)}</div>
         <div class="actions" style="justify-content:center">
           ${worn ? '<span class="tag">Porté</span>'
@@ -79,34 +190,34 @@ function renderWardrobe() {
             : `<button class="btn primary" id="buy" ${why ? 'disabled' : ''}>Acheter · 🎵 ${it.price}</button>`}
         </div>
         ${!owned && why ? `<div class="muted small">${esc(why)}</div>` : ''}
-        ${statsCard(Wardrobe.profile(k), { title: `Expédition · tenue ${of.name}`, note: 'Mêmes stats pour tous les coloris de cette tenue. Bonne réponse sur un genre fort : dégâts ×1,3 ; erreur sur un genre faible : dégâts subis ×1,3.' })}
+        ${statsCard(Wardrobe.profile(k, lv.level), { title: `Expédition · tenue ${of.name} · niveau ${lv.level}`, note: "Mêmes stats pour tous les coloris de cette tenue. Chaque niveau du personnage : +1,5 % de Constitution et d'Attaque." })}
       </div>
       <div class="card wr-shop">
-        ${Object.keys(Wardrobe.CHARACTERS).length > 1 ? `<div class="wr-chars">${Object.entries(Wardrobe.CHARACTERS).map(([c, x]) => `<button class="chip ${c === W.char ? 'on' : ''}" data-char="${c}">${esc(x.name)} <span class="muted">${count(c)}/${total(c)}</span></button>`).join('')}</div>` : `<div class="muted small" style="margin-bottom:10px">${esc(ch.desc)} · ${count(W.char)} / ${total(W.char)} possédés</div>`}
-        ${Object.entries(ch.outfits).map(([o, x]) => {
-          const baseKey = Wardrobe.key(W.char, o, x.colors[0].id);
-          const hasOutfit = d.owned.includes(baseKey);
-          return `<div class="wr-outfit">
-            <h3>${esc(x.name)} ${hasOutfit ? '' : `<span class="tag">Tenue · 🎵 ${x.price}</span>`}</h3>
-            <div class="wr-colors">${x.colors.map((co, i) => {
-              const ck = Wardrobe.key(W.char, o, co.id);
-              const mine = d.owned.includes(ck);
-              const sel = o === W.outfit && co.id === W.color;
-              const price = i === 0 ? x.price : co.price;
-              return `<button class="wr-color ${sel ? 'on' : ''} ${mine ? 'mine' : ''}" data-outfit="${o}" data-color="${co.id}" title="${esc(co.name)}">
-                <span class="mini">${avatarArt(ck, 64)}</span>
-                <span class="small">${esc(co.name)}</span>
-                <span class="small ${mine ? 'muted' : ''}">${mine ? (d.equipped.outfit === o && d.equipped.color === co.id && d.equipped.char === W.char ? 'Porté' : 'À toi') : `🎵 ${price}`}</span>
-              </button>`;
-            }).join('')}</div>
-          </div>`;
-        }).join('')}
+        <div class="cp-title">${charIcon(showKey(d, W.char), d)}<div><h3>${esc(ch.name)}</h3><span class="muted small">${esc(ch.desc || '')}</span></div></div>
+        <div class="muted small cp-step">Tenues</div>
+        ${outfitsHtml(d, W.char, W.outfit)}
+        <div class="muted small cp-step">Coloris de la tenue ${esc(of.name)}</div>
+        ${colorsHtml(d, W.char, W.outfit, W.color)}
       </div>
     </div>
   </div>`;
   $('#back').onclick = () => refreshState().then(renderHome);
-  view.querySelectorAll('[data-char]').forEach(b => { b.onclick = () => { W.char = b.dataset.char; const o = Object.keys(Wardrobe.CHARACTERS[W.char].outfits)[0]; W.outfit = o; W.color = Wardrobe.CHARACTERS[W.char].outfits[o].colors[0].id; renderWardrobe(); }; });
-  view.querySelectorAll('.wr-color').forEach(b => { b.onclick = () => { W.outfit = b.dataset.outfit; W.color = b.dataset.color; renderWardrobe(); }; });
+  const bindRows = () => view.querySelectorAll('.cp-row').forEach(b => { b.onclick = () => {
+    W.char = b.dataset.char;
+    const sk = Wardrobe.split(showKey(d, W.char));
+    W.outfit = sk.outfit; W.color = sk.color;
+    renderWardrobe();
+  }; });
+  bindRows();
+  const search = $('#wrSearch');
+  search.oninput = () => { W.filter = search.value; $('#wrRows').innerHTML = charListHtml(d, W.char, { filter: W.filter }); bindRows(); };
+  view.querySelectorAll('[data-outfit]').forEach(b => { b.onclick = () => {
+    W.outfit = b.dataset.outfit;
+    const sk = Wardrobe.split(showKey(d, W.char, W.outfit));
+    W.color = sk.color;
+    renderWardrobe();
+  }; });
+  view.querySelectorAll('[data-color]').forEach(b => { b.onclick = () => { W.color = b.dataset.color; renderWardrobe(); }; });
   const wear = $('#wear');
   if (wear) wear.onclick = async () => { const r = await api.wardrobeEquip(k); if (r.ok) { W.data = { ...W.data, ...r.wardrobe }; renderWardrobe(); } };
   const buyBtn = $('#buy');

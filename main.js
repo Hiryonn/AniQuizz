@@ -165,10 +165,36 @@ function wardrobeArt() {
         const k = Wardrobe.key(c, o, co.id);
         const rel = Wardrobe.imagePaths(k).find(p => fs.existsSync(path.join(__dirname, p)));
         if (rel) artCache[k] = '../' + rel;
+        // poses de l'Expédition (bonne et mauvaise réponse) et icône, si elles sont là
+        for (const [pose, dir] of [['right', 'bonne-reponse'], ['wrong', 'mauvaise-reponse'], ['head', 'icone']]) {
+          const pr = ['png', 'webp'].map(ext => `assets/personnages/${c}/${o}/${dir}/${co.id}.${ext}`).find(p => fs.existsSync(path.join(__dirname, p)));
+          if (pr) artCache[`${k}@${pose}`] = '../' + pr;
+        }
       }
     }
   }
   return artCache;
+}
+
+// Ennemis et boss de l'Expédition : assets/ennemis/<nom>/<pose>.png, assets/boss/<nom>/<pose>.png
+let expArtCache = null;
+function expeditionArt() {
+  if (expArtCache) return expArtCache;
+  expArtCache = {};
+  for (const dir of ['ennemis', 'boss']) {
+    const root = path.join(__dirname, 'assets', dir);
+    let names = [];
+    try { names = fs.readdirSync(root); } catch { continue; }
+    for (const n of names) {
+      const poses = {};
+      for (const pose of ['base', 'charge', 'pret', 'attaque', 'vaincu', 'tete']) {
+        const ext = ['png', 'webp'].find(e => fs.existsSync(path.join(root, n, `${pose}.${e}`)));
+        if (ext) poses[pose] = `../assets/${dir}/${n}/${pose}.${ext}`;
+      }
+      if (Object.keys(poses).length) expArtCache[n] = poses;
+    }
+  }
+  return expArtCache;
 }
 
 /* ------------------------------------ Succès ------------------------------------ */
@@ -234,9 +260,18 @@ function registerIpc() {
     store.succes.counts = Succes.addGame(store.succes.counts, store.history[0]);
     save('succes');
     const gained = Wardrobe.add(store.wardrobe, Wardrobe.gainForGame(store.history[0]));
+    // Expédition : expérience pour les personnages de ton équipe
+    const levels = [];
+    if (summary.mode === 'expedition' && Array.isArray(summary.chars)) {
+      const xp = Wardrobe.xpForExpedition({ score: +summary.points || 0, won: !!summary.won, stats: { bosses: +summary.bosses || 0 } });
+      for (const c of [...new Set(summary.chars.map(String))].slice(0, 4)) {
+        const r = Wardrobe.addXp(store.wardrobe, c, xp);
+        if (r) levels.push(r);
+      }
+    }
     save('wardrobe');
     checkSucces();
-    return { gained, points: store.wardrobe.points };
+    return { gained, points: store.wardrobe.points, levels };
   });
 
   ipcMain.handle('settings:set', (_e, patch) => {
@@ -310,6 +345,7 @@ function registerIpc() {
 
   /* --------------------------------- Expédition --------------------------------- */
   ipcMain.handle('exp:get', () => store.expedition);
+  ipcMain.handle('exp:art', () => expeditionArt());
   ipcMain.handle('exp:save', (_e, data) => {
     if (!data || typeof data !== 'object') return false;
     const json = JSON.stringify(data);
