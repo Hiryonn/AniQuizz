@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, shell, net, nativeImage, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, net, nativeImage, clipboard, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const ednidLink = require('./src/ednid-link'); // compte, thème, présence (launcher Ednid Factory)
@@ -154,26 +154,64 @@ function msToNextDay() {
 }
 
 /* ---------------------------------- Garde-robe ---------------------------------- */
-// Illustrations présentes dans assets/personnages (sinon la page dessine une silhouette)
+// Illustrations des personnages : trop lourdes pour le logiciel (7 Go), elles sont téléchargées
+// depuis GitHub quand elles s'affichent (adresse aqart://art/<chemin>), puis gardées en cache.
+// src/art-manifest.json (scripts/art-manifest.js) dit lesquelles existent. Sans image : silhouette.
+const ART_MANIFEST = (() => { try { return require('./src/art-manifest.json'); } catch { return { files: [] }; } })();
+const ART_FILES = new Set(ART_MANIFEST.files);
+let ART_DIR; // cache : <userData>/illustrations/<commit>/…
+const artUrl = rel => 'aqart://art/' + rel.split('/').map(encodeURIComponent).join('/');
 let artCache = null;
 function wardrobeArt() {
   if (artCache) return artCache;
   artCache = {};
+  // assets/personnages/<rel> : fichier du dossier (développement), sinon téléchargé à la demande
+  const find = rels => {
+    if (!process.env.AQ_ART_DISTANT) for (const rel of rels) if (fs.existsSync(path.join(__dirname, 'assets', 'personnages', rel))) return '../assets/personnages/' + rel;
+    const rel = rels.find(r => ART_FILES.has(r));
+    return rel ? artUrl(rel) : null;
+  };
   for (const [c, ch] of Object.entries(Wardrobe.CHARACTERS)) {
     for (const [o, of] of Object.entries(ch.outfits)) {
       for (const co of of.colors) {
         const k = Wardrobe.key(c, o, co.id);
-        const rel = Wardrobe.imagePaths(k).find(p => fs.existsSync(path.join(__dirname, p)));
-        if (rel) artCache[k] = '../' + rel;
+        const src = find(['png', 'webp'].map(ext => `${c}/${o}/${co.id}.${ext}`));
+        if (src) artCache[k] = src;
         // poses de l'Expédition (bonne et mauvaise réponse) et icône, si elles sont là
         for (const [pose, dir] of [['right', 'bonne-reponse'], ['wrong', 'mauvaise-reponse'], ['head', 'icone']]) {
-          const pr = ['png', 'webp'].map(ext => `assets/personnages/${c}/${o}/${dir}/${co.id}.${ext}`).find(p => fs.existsSync(path.join(__dirname, p)));
-          if (pr) artCache[`${k}@${pose}`] = '../' + pr;
+          const pr = find(['png', 'webp'].map(ext => `${c}/${o}/${dir}/${co.id}.${ext}`));
+          if (pr) artCache[`${k}@${pose}`] = pr;
         }
       }
     }
   }
   return artCache;
+}
+
+// aqart://art/<chemin> : cache local, sinon raw.githubusercontent.com au commit du manifeste
+const artPending = new Map();
+async function serveArt(request) {
+  const rel = new URL(request.url).pathname.replace(/^\/+/, '').split('/').map(decodeURIComponent).join('/');
+  if (!ART_FILES.has(rel)) return new Response('introuvable', { status: 404 });
+  const type = rel.endsWith('.webp') ? 'image/webp' : 'image/png';
+  const file = path.join(ART_DIR, ...rel.split('/'));
+  if (!artPending.has(rel) && !fs.existsSync(file)) {
+    const url = `https://raw.githubusercontent.com/${ART_MANIFEST.repo}/${ART_MANIFEST.ref}/assets/personnages/${rel.split('/').map(encodeURIComponent).join('/')}`;
+    artPending.set(rel, (async () => {
+      const r = await net.fetch(url);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const buf = Buffer.from(await r.arrayBuffer());
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file + '.part', buf);
+      fs.renameSync(file + '.part', file);
+    })().finally(() => artPending.delete(rel)));
+  }
+  try {
+    if (artPending.has(rel)) await artPending.get(rel);
+    return new Response(fs.readFileSync(file), { headers: { 'content-type': type, 'cache-control': 'max-age=31536000' } });
+  } catch {
+    return new Response('indisponible', { status: 503 });
+  }
 }
 
 // Ennemis et boss de l'Expédition : assets/ennemis/<nom>/<pose>.png, assets/boss/<nom>/<pose>.png
@@ -395,6 +433,8 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('file:')) e.preventDefault(); });
 }
 
+protocol.registerSchemesAsPrivileged([{ scheme: 'aqart', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 app.on('second-instance', (_e, argv) => {
@@ -414,6 +454,8 @@ app.whenReady().then(async () => {
   for (const m of [themes, frtitles, cloud]) m.setFetch(nf);
   DATA_DIR = path.join(app.getPath('userData'), 'data');
   fs.mkdirSync(DATA_DIR, { recursive: true });
+  ART_DIR = path.join(app.getPath('userData'), 'illustrations', String(ART_MANIFEST.ref || 'local').slice(0, 12));
+  protocol.handle('aqart', serveArt);
   loadAll();
   catalogue = new Catalogue(store.catalogue, {
     anilist, themes, frtitles, translations: store.translations,

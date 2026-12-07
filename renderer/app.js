@@ -25,6 +25,13 @@ const ICONS = {
   join: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M10 17l1.4 1.4L17.8 12l-6.4-6.4L10 7l4 4H3v2h11zm9-14h-7v2h7v14h-7v2h7a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/></svg>',
 };
 
+// Illustration téléchargée à la demande (aqart:) indisponible, ex. hors ligne : on la masque
+// au lieu d'afficher une image cassée ; elle reviendra au prochain affichage.
+document.addEventListener('error', e => {
+  const el = e.target;
+  if (el && el.tagName === 'IMG' && /^aqart:/.test(el.getAttribute('src') || '')) el.style.visibility = 'hidden';
+}, true);
+
 function toast(msg, ms = 3200) {
   const t = $('#toast');
   t.textContent = msg;
