@@ -168,8 +168,7 @@ function wardrobeArt() {
   artCache = {};
   // assets/personnages/<rel> : fichier du dossier (développement), sinon téléchargé à la demande
   const find = rels => {
-    if (!process.env.AQ_ART_DISTANT) for (const rel of rels) if (fs.existsSync(path.join(__dirname, 'assets', 'personnages', rel))) return '../assets/personnages/' + rel;
-    const rel = rels.find(r => ART_FILES.has(r));
+    const rel = rels.find(r => ART_FILES.has(r) || localArt(r));
     return rel ? artUrl(rel) : null;
   };
   for (const [c, ch] of Object.entries(Wardrobe.CHARACTERS)) {
@@ -189,28 +188,66 @@ function wardrobeArt() {
   return artCache;
 }
 
-// aqart://art/<chemin> : cache local, sinon raw.githubusercontent.com au commit du manifeste
+// Image du dossier assets/personnages (développement) ; AQ_ART_DISTANT=1 force le téléchargement
+function localArt(rel) {
+  if (process.env.AQ_ART_DISTANT) return null;
+  const f = path.join(__dirname, 'assets', 'personnages', ...rel.split('/'));
+  return fs.existsSync(f) ? f : null;
+}
+
+// Les illustrations ont toutes la même toile (900 × 1350), mais le personnage n'y occupe pas
+// la même place d'une tenue à l'autre (Street : 1280 px de haut, Standard : 1120…). On coupe
+// les bords transparents pour que chaque personnage remplisse son cadre de la même façon.
+// Les icônes (têtes) gardent leur cadrage.
+function trimArt(buf, rel) {
+  if (!/\.png$/i.test(rel) || rel.includes('/icone/')) return buf;
+  const img = nativeImage.createFromBuffer(buf);
+  const { width: w, height: h } = img.getSize();
+  if (!w || !h) return buf;
+  const px = img.toBitmap(); // BGRA
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0, i = y * w * 4 + 3; x < w; x++, i += 4) {
+      if (px[i] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; }
+    }
+  }
+  if (x1 < 0) return buf;
+  const m = Math.round(h * 0.01); // petite marge
+  x0 = Math.max(0, x0 - m); y0 = Math.max(0, y0 - m); x1 = Math.min(w - 1, x1 + m); y1 = Math.min(h - 1, y1 + m);
+  return img.crop({ x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1 }).toPNG();
+}
+
+// aqart://art/<chemin> : image recadrée, gardée en cache ; source : dossier assets (développement),
+// sinon raw.githubusercontent.com au tag ou commit du manifeste
 const artPending = new Map();
+const artLocalTrimmed = new Map();
 async function serveArt(request) {
   const rel = new URL(request.url).pathname.replace(/^\/+/, '').split('/').map(decodeURIComponent).join('/');
-  if (!ART_FILES.has(rel)) return new Response('introuvable', { status: 404 });
   const type = rel.endsWith('.webp') ? 'image/webp' : 'image/png';
-  const sha = ART_FILES.get(rel);
-  const file = sha ? path.join(ART_DIR, sha.slice(0, 2), sha + path.extname(rel)) : path.join(ART_DIR, String(ART_MANIFEST.ref).slice(0, 12), ...rel.split('/'));
-  if (!artPending.has(rel) && !fs.existsSync(file)) {
-    const url = `https://raw.githubusercontent.com/${ART_MANIFEST.repo}/${ART_MANIFEST.ref}/assets/personnages/${rel.split('/').map(encodeURIComponent).join('/')}`;
-    artPending.set(rel, (async () => {
-      const r = await net.fetch(url);
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const buf = Buffer.from(await r.arrayBuffer());
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(file + '.part', buf);
-      fs.renameSync(file + '.part', file);
-    })().finally(() => artPending.delete(rel)));
-  }
+  const headers = { 'content-type': type, 'cache-control': 'max-age=31536000' };
   try {
+    const local = localArt(rel);
+    if (local) {
+      if (!artLocalTrimmed.has(rel)) artLocalTrimmed.set(rel, trimArt(fs.readFileSync(local), rel));
+      return new Response(artLocalTrimmed.get(rel), { headers });
+    }
+    if (!ART_FILES.has(rel)) return new Response('introuvable', { status: 404 });
+    const sha = ART_FILES.get(rel);
+    // « .r » : version recadrée (les caches d'avant le recadrage sont ignorés)
+    const file = sha ? path.join(ART_DIR, sha.slice(0, 2), sha + '.r' + path.extname(rel)) : path.join(ART_DIR, String(ART_MANIFEST.ref).slice(0, 12), ...rel.split('/'));
+    if (!artPending.has(rel) && !fs.existsSync(file)) {
+      const url = `https://raw.githubusercontent.com/${ART_MANIFEST.repo}/${ART_MANIFEST.ref}/assets/personnages/${rel.split('/').map(encodeURIComponent).join('/')}`;
+      artPending.set(rel, (async () => {
+        const r = await net.fetch(url);
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const buf = trimArt(Buffer.from(await r.arrayBuffer()), rel);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file + '.part', buf);
+        fs.renameSync(file + '.part', file);
+      })().finally(() => artPending.delete(rel)));
+    }
     if (artPending.has(rel)) await artPending.get(rel);
-    return new Response(fs.readFileSync(file), { headers: { 'content-type': type, 'cache-control': 'max-age=31536000' } });
+    return new Response(fs.readFileSync(file), { headers });
   } catch {
     return new Response('indisponible', { status: 503 });
   }
