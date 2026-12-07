@@ -390,6 +390,9 @@ const charge = (h, n) => { if (h.profile && h.profile.ultime) h.ult = Math.min(U
 function enemyTarget(run, e) {
   const team = run.party.map((h, i) => ({ h, i })).filter(x => !x.h.ko);
   if (!team.length) return -1;
+  // provocation (ultime) : le héros attire les prochaines attaques, même celles de l'assassin
+  const taunt = team.find(x => x.h.taunt > 0);
+  if (taunt) { taunt.h.taunt--; return taunt.i; }
   if (e.trait === 'assassin') return team.reduce((a, b) => (b.h.hp / b.h.maxHp < a.h.hp / a.h.maxHp ? b : a)).i;
   if (e.trait === 'protecteur') return team[0].i;
   return team[Math.min(team.length - 1, Math.floor(roll(run) * team.length))].i;
@@ -481,6 +484,8 @@ function resolveTurn(run, res) {
     e.cd--;
     if (e.cd > 0) continue;
     e.cd = e.every;
+    // étourdi (ultime) : il perd cette attaque
+    if (e.stun > 0) { e.stun--; out.attacks.push({ enemy: c.enemies.indexOf(e), hero: -1, taken: 0, stunned: true, dodged: false, guarded: false, weak: [], ko: false }); continue; }
     c.attacks++;
     const boost = energized && e.trait !== 'energie';
     const zone = e.trait === 'zone' || (e.trait === 'zone-boss' && c.attacks % 2 === 0);
@@ -507,11 +512,21 @@ function canUlt(run, i = 0) {
 function useUlt(run, i = 0) {
   if (!canUlt(run, i)) return null;
   const h = run.party[i];
-  const e = h.profile.ultime.effet || {};
-  const out = { hero: i, heal: 0, guard: 0, boost: 0 };
+  const c = run.combat;
+  let e = h.profile.ultime.effet || {};
+  const out = { hero: i, heal: 0, guard: 0, boost: 0, teamHeal: 0, taunt: 0, stun: 0, stunAll: 0, hints: 0 };
+  // aléatoire : un des effets de la liste, tiré au sort
+  if (Array.isArray(e.aleatoire) && e.aleatoire.length) { e = e.aleatoire[Math.floor(roll(run) * e.aleatoire.length)] || {}; out.random = true; }
   if (e.soin) { const b = h.hp; h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * e.soin)); out.heal = h.hp - b; }
+  if (e.soinEquipe) {
+    for (const o of alive(run)) { const b = o.hp; o.hp = Math.min(o.maxHp, o.hp + Math.round(o.maxHp * e.soinEquipe)); out.teamHeal += o.hp - b; }
+  }
   if (e.garde) { h.guard = (h.guard || 0) + e.garde; out.guard = e.garde; }
   if (e.degats) { h.boost = Math.max(h.boost || 0, e.degats); out.boost = e.degats; }
+  if (e.provoc) { h.taunt = (h.taunt || 0) + e.provoc; out.taunt = e.provoc; }
+  if (e.etourdir && c) { fixTarget(c); const t = c.enemies[c.target]; if (t && t.hp > 0) { t.stun = (t.stun || 0) + e.etourdir; out.stun = e.etourdir; } }
+  if (e.etourdirTous && c) { for (const t of c.enemies) if (t.hp > 0) t.stun = (t.stun || 0) + e.etourdirTous; out.stunAll = e.etourdirTous; }
+  if (e.indice && c) { c.indice = (c.indice || 0) + e.indice; out.hints = e.indice; }
   h.ult = 0;
   run.stats.ults = (run.stats.ults || 0) + 1;
   return out;

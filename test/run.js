@@ -643,6 +643,30 @@ test('expédition : stats de tenue, forces, faiblesses, esquive, critique, ultim
   assert.strictEqual(Exp.useUlt(s, 0).boost, 2.5);
   const boosted = Exp.resolveTurn(s, { ok: true, ms: 15000, level: 'facile', genres: [] });
   assert(boosted.boosted && boosted.dealt === Math.round(str.atk * 2.5) && !s.party[0].boost);
+  // ultimes inspirés d'AMQ : étourdir, provocation, soin d'équipe, indices, effet au hasard
+  const ult = (effet, seed = 3) => { const r = one({ ...std, ultime: { name: 'T', icon: '', desc: '', effet } }, seed); r.party[0].ult = Exp.ULT_MAX; return r; };
+  const st = ult({ etourdir: 1 });
+  assert.strictEqual(Exp.useUlt(st, 0).stun, 1);
+  const sa = Exp.resolveTurn(st, { ok: false, genres: [] }).attacks[0];
+  assert(sa.stunned && sa.hero === -1 && st.combat.enemies[0].stun === 0);
+  const all = ult({ etourdirTous: 1 });
+  all.combat.enemies.push(Exp.makeEnemy(1, 'combat', 1, 1, 'tempete'));
+  assert.strictEqual(Exp.useUlt(all, 0).stunAll, 1);
+  assert(all.combat.enemies.every(e => e.stun === 1));
+  const ind = ult({ indice: 2 });
+  assert(Exp.useUlt(ind, 0).hints === 2 && ind.combat.indice === 2);
+  const team = Exp.newRun({ seed: 9, party: [{ key: 'kyouko', profile: { ...std, key: 'kyouko', ultime: { name: 'T', icon: '', desc: '', effet: { provoc: 3, soinEquipe: 0.2 } } } }, { key: 'hibiki', profile: { ...std, key: 'hibiki' } }] });
+  team.combat = { kind: 'combat', level: 'facile', turn: 0, target: 0, streak: 0, turns: 0, attacks: 0, enemies: [Exp.makeEnemy(1, 'combat', 0, 1, 'assassin')] };
+  team.party[0].ult = Exp.ULT_MAX;
+  team.party[1].hp = 10;
+  const tu = Exp.useUlt(team, 0);
+  assert(tu.taunt === 3 && tu.teamHeal > 0 && team.party[1].hp > 10);
+  team.party[1].hp = 5;
+  const ta = Exp.resolveTurn(team, { ok: false, genres: [] }).attacks[0];
+  assert(ta.hero === 0 && team.party[0].taunt === 2);
+  const rnd = ult({ aleatoire: [{ garde: 2 }] });
+  const ru = Exp.useUlt(rnd, 0);
+  assert(ru.random && ru.guard === 2);
 });
 
 test('expédition : anciennes sauvegardes (un seul héros) reprises', () => {

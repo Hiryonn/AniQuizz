@@ -242,6 +242,12 @@ function xAttach(g) {
     if (u.heal) bits.push(`+${u.heal} PV`);
     if (u.guard) bits.push('la prochaine attaque est parée');
     if (u.boost) bits.push(`prochaine frappe ×${String(u.boost).replace('.', ',')}`);
+    if (u.teamHeal) bits.push(`l'équipe récupère ${u.teamHeal} PV`);
+    if (u.taunt) bits.push(`attire les ${u.taunt} prochaines attaques`);
+    if (u.stun) bits.push(`la cible est étourdie ${u.stun} tour${u.stun > 1 ? 's' : ''}`);
+    if (u.stunAll) bits.push('tous les ennemis sont étourdis');
+    if (u.hints) bits.push(`${u.hints} indice${u.hints > 1 ? 's' : ''} sur les prochains extraits`);
+    if (u.random) bits.unshift('🎲');
     toast(`${h.profile.ultime.icon} ${heroLabel(h)} : ${h.profile.ultime.name} (${bits.join(', ')})`, 3200);
   });
   g.on('end', run => xEnded(run));
@@ -559,7 +565,7 @@ function heroesHtml() {
         <span class="nx-name">${esc(heroLabel(h))}</span>
         <i class="nx-bar" style="width:${(h.hp / h.maxHp) * 100}%"></i>
       </div>
-      <div class="nx-sub">niv. ${h.profile.level || 1}${heroOwner(h) ? ` · ${esc(heroOwner(h))}` : ''}${h.guard ? ' · 🛡️' : ''}${h.boost ? ` · ✨×${String(h.boost).replace('.', ',')}` : ''}</div>
+      <div class="nx-sub">niv. ${h.profile.level || 1}${heroOwner(h) ? ` · ${esc(heroOwner(h))}` : ''}${h.guard ? ' · 🛡️' : ''}${h.taunt ? ` · 📣${h.taunt}` : ''}${h.boost ? ` · ✨×${String(h.boost).replace('.', ',')}` : ''}</div>
     </div>`;
   }).join('');
 }
@@ -574,7 +580,7 @@ function foesHtml() {
   return c.enemies.map((e, i) => {
     const dead = e.hp <= 0;
     const hit = o && t.ok && o.target === i;
-    const attacking = o && o.attacks.some(a => a.enemy === i);
+    const attacking = o && o.attacks.some(a => a.enemy === i && !a.stunned);
     const pose = dead ? 'vaincu' : attacking ? 'attaque' : e.cd <= 1 ? 'pret' : 'base';
     return `<button class="nx-unit foe ${e.kind} ${dead ? 'dead' : ''} ${c.target === i && !dead ? 'target' : ''} ${hit ? 'hit' : ''} ${attacking ? 'lunge' : ''}" data-i="${i}" ${canTarget && !dead ? '' : 'disabled'} title="${esc(Exp.TRAITS[e.trait] || e.name)}">
       <div class="nx-card">${enemyArt(e, pose)}<div class="pops">${hit ? `<span class="pop dmg">-${o.dealt}${o.crit ? ' ⚡' : ''}</span>` : ''}</div>${c.target === i && !dead ? '<span class="nx-target">🎯</span>' : ''}</div>
@@ -584,7 +590,7 @@ function foesHtml() {
         <span class="nx-name">${esc(e.name)}</span>
         <i class="nx-bar foe" style="width:${(e.hp / e.maxHp) * 100}%"></i>
       </div>
-      <div class="nx-sub">${e.kind === 'boss' ? 'Boss · ' : e.kind === 'elite' ? 'Élite · ' : ''}attaque ${e.atk}</div>
+      <div class="nx-sub">${e.kind === 'boss' ? 'Boss · ' : e.kind === 'elite' ? 'Élite · ' : ''}attaque ${e.atk}${e.stun > 0 && !dead ? ` · 😵${e.stun}` : ''}</div>
     </button>`;
   }).join('');
 }
@@ -652,6 +658,7 @@ function xStageHtml() {
   else verdict = 'Raté : les ennemis attaquent';
   const hits = o.attacks.map(x => {
     const e = c.enemies[x.enemy];
+    if (x.stunned) return `<div class="small">${esc(e ? e.name : '?')} : 😵 étourdi, il ne bouge pas</div>`;
     const h = run.party[x.hero];
     return `<div class="small">${esc(e ? e.name : '?')} → ${esc(who(h))} : ${x.dodged ? '💨 esquive' : x.guarded ? '🛡️ paré' : `-${x.taken}${x.weak.length ? ' (point faible)' : ''}${x.ko ? ' · KO !' : ''}`}</div>`;
   }).join('');

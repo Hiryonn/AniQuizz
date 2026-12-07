@@ -402,6 +402,15 @@ class ExpRoom {
           const m = String(t.fr || t.english || t.romaji || '').trim();
           if (m) hints.push(`🔎 ${m[0].toUpperCase()}…`);
         }
+        // Ultime « indice » : année, initiale et longueur du titre pour quelques extraits
+        if (run.combat && run.combat.indice > 0) {
+          run.combat.indice--;
+          const t = clip.info.titles || {};
+          const m = String(t.fr || t.english || t.romaji || '').trim();
+          if (clip.info.year && !Exp.has(run, 'partition')) hints.push(`📜 ${clip.info.year}`);
+          if (m && !Exp.has(run, 'initiale')) hints.push(`🔎 ${m[0].toUpperCase()}…`);
+          if (m) hints.push(`📏 ${m.replace(/\s+/g, '').length} lettres`);
+        }
         this.answers = {};
         this.skipped = new Set();
         this.loaded = new Set();
