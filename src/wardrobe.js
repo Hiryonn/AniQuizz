@@ -56,6 +56,8 @@
   // Tous les personnages d'AnimeMusicQuiz (src/personnages.js, généré) : les réglages ci-dessus
   // (Hibiki Standard et Street) passent devant ; leurs coloris gardent leurs prix.
   const EXTRA = (typeof window !== 'undefined' && window.AQ_PERSONNAGES) || (typeof require === 'function' ? require('./personnages') : {});
+  // Stats d'Expédition par personnage (toutes tenues confondues)
+  const CHAR_STATS = (typeof window !== 'undefined' && window.AQ_STATS) || (typeof require === 'function' ? require('./stats-personnages') : {});
   for (const [c, x] of Object.entries(EXTRA)) {
     const mine = CHARACTERS[c];
     if (!mine) { CHARACTERS[c] = x; continue; }
@@ -224,16 +226,21 @@
   // level : niveau du personnage (1 par défaut) ; Constitution et Attaque montent avec lui
   function profile(k, level = 1) {
     const it = item(migrate(k)) || item(key(FIRST.char, FIRST.outfit, FIRST.color));
-    const cb = it.of.combat || {};
+    // stats du personnage (src/stats-personnages.js), les mêmes pour toutes ses tenues
+    const cb = CHAR_STATS[it.char] || it.of.combat || {};
     const lv = Math.max(1, Math.min(LEVEL_MAX, Math.floor(+level || 1)));
     const m = 1 + LEVEL_BONUS * (lv - 1);
+    // forts : « genre » ou [genre, niveau à partir duquel il compte]
+    const forts = (cb.forts || []).filter(f => !Array.isArray(f) || lv >= (+f[1] || 1)).map(f => (Array.isArray(f) ? f[0] : f));
     return {
       key: key(it.char, it.outfit, it.color),
       char: it.char,
       level: lv,
       name: `${it.ch.name} · ${it.of.name}`,
       con: Math.round((+cb.con || 100) * m), def: +cb.def || 0, atk: Math.round((+cb.atk || 25) * m * 10) / 10, rap: +cb.rap || 0, pre: +cb.pre || 0,
-      forts: (cb.forts || []).slice(), faibles: (cb.faibles || []).slice(),
+      forts, faibles: (cb.faibles || []).slice(),
+      // genres forts débloqués plus tard (affichage)
+      fortsAVenir: (cb.forts || []).filter(f => Array.isArray(f) && lv < (+f[1] || 1)).map(f => ({ genre: f[0], niveau: +f[1] })),
       ultime: cb.ultime ? JSON.parse(JSON.stringify(cb.ultime)) : null,
     };
   }

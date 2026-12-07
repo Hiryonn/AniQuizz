@@ -22,7 +22,7 @@ function statsCard(p, { title = '', note = '' } = {}) {
       <span>${esc(s.name)} <span class="muted small">${esc(s.hint)}</span></span>
       <div class="sbar"><i style="width:${Math.min(100, (p[id] / s.max) * 100)}%"></i></div>
       <b>${p[id]}${s.unit}</b></div>`).join('')}
-    <div class="genres"><span class="glabel">💥 Forces</span>${chips(p.forts, 'good')}</div>
+    <div class="genres"><span class="glabel">💥 Forces</span>${chips(p.forts, 'good')}${(p.fortsAVenir || []).map(f => `<span class="gchip" title="Débloqué au niveau ${f.niveau}">🔒 ${esc(Wardrobe.genreName(f.genre))} · niv. ${f.niveau}</span>`).join('')}</div>
     <div class="genres"><span class="glabel">⚠️ Faiblesses</span>${chips(p.faibles, 'bad')}</div>
     ${u ? `<div class="ult-desc"><span class="big">${u.icon}</span><div><b>Ultime : ${esc(u.name)}</b><div class="muted small">${esc(u.desc)}</div></div></div>` : ''}
     ${note ? `<div class="muted small" style="margin-top:6px">${esc(note)}</div>` : ''}
@@ -190,7 +190,7 @@ function renderWardrobe() {
             : `<button class="btn primary" id="buy" ${why ? 'disabled' : ''}>Acheter · 🎵 ${it.price}</button>`}
         </div>
         ${!owned && why ? `<div class="muted small">${esc(why)}</div>` : ''}
-        ${statsCard(Wardrobe.profile(k, lv.level), { title: `Expédition · tenue ${of.name} · niveau ${lv.level}`, note: "Mêmes stats pour tous les coloris de cette tenue. Chaque niveau du personnage : +1,5 % de Constitution et d'Attaque." })}
+        ${statsCard(Wardrobe.profile(k, lv.level), { title: `Expédition · ${(Wardrobe.item(k) || { ch: { name: '' } }).ch.name} · niveau ${lv.level}`, note: "Stats du personnage, les mêmes quelle que soit la tenue. Chaque niveau : +1,5 % de Constitution et d'Attaque ; de nouveaux genres forts aux niveaux 20 et 40." })}
       </div>
       <div class="card wr-shop">
         <div class="cp-title">${charIcon(showKey(d, W.char), d)}<div><h3>${esc(ch.name)}</h3><span class="muted small">${esc(ch.desc || '')}</span></div></div>

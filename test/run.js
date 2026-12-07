@@ -592,11 +592,20 @@ test('expédition : objets portés par un héros jusqu\'au boss', () => {
 
 test('expédition : stats de tenue, forces, faiblesses, esquive, critique, ultimes', () => {
   const W = require('../src/wardrobe');
-  const std = W.profile('hibiki/standard/rouge');
-  const str = W.profile('hibiki/street/rose');
-  assert.deepStrictEqual({ ...W.profile('hibiki/standard/jaune'), key: '' }, { ...std, key: '' });
-  assert.notStrictEqual(std.con, str.con);
-  for (const p of [std, str]) for (const g of [...p.forts, ...p.faibles]) assert(W.GENRES[g], 'genre AniList connu : ' + g);
+  // stats par personnage : les mêmes pour toutes ses tenues ; genres forts débloqués avec les niveaux
+  const hib = W.profile('hibiki/standard/rouge');
+  assert.deepStrictEqual({ ...W.profile('hibiki/street/rose'), key: '', name: '' }, { ...hib, key: '', name: '' });
+  assert.notStrictEqual(W.profile('kyouko/standard/rouge').con, hib.con, 'chaque personnage a les siennes');
+  assert.deepStrictEqual(hib.forts, ['Music']);
+  assert.deepStrictEqual(W.profile('hibiki/standard/rouge', 20).forts, ['Music', 'Fantasy']);
+  for (const c of Object.keys(W.CHARACTERS)) {
+    const p = W.profile(`${c}/${Object.keys(W.CHARACTERS[c].outfits)[0]}/x`, 50);
+    for (const g of [...p.forts, ...p.faibles]) assert(W.GENRES[g], 'genre AniList connu : ' + g);
+    assert(p.con >= 60 && p.atk >= 15 && p.ultime, c);
+  }
+  // profils de test (indépendants des réglages du jeu)
+  const std = { ...hib, con: 95, def: 8, atk: 23, rap: 5, pre: 8, forts: ['Romance', 'Music'], faibles: ['Horror', 'Thriller'], ultime: { name: 'Ovation', icon: '', desc: '', effet: { soin: 0.2 } } };
+  const str = { ...hib, con: 90, def: 0, atk: 26, rap: 12, pre: 15, forts: ['Action'], faibles: ['Music'], ultime: { name: 'Freestyle', icon: '', desc: '', effet: { degats: 2.5 } } };
   assert.strictEqual(Exp.newRun('gardien', 1, std).party[0].maxHp, std.con, 'les stats viennent du personnage seul');
   assert.strictEqual(Exp.heroStats('duelliste', str).atk, str.atk);
   const one = (prof, seed = 5) => {
