@@ -13,11 +13,10 @@ const BASE_DURATION = 15; // secondes d'extrait en combat
 const MAX_PARTY = 4;
 const MAX_ITEMS = 3; // objets portés par un héros
 
-// Rôles : modifient les stats de la tenue (hpMul sur la Constitution, dmg sur l'Attaque).
+// Plus de classes (Barde, Duelliste, Gardien) : chaque personnage a ses propres stats. Un seul
+// profil neutre reste, sous l'ancien identifiant, pour les sauvegardes et les messages d'avant.
 const HEROES = {
-  barde: { name: 'Barde', icon: '🎸', hpMul: 1, dmg: 1, relics: [], desc: 'Équilibré : garde les stats de sa tenue.', unlock: 0, unlockText: '' },
-  duelliste: { name: 'Duelliste', icon: '🗡️', hpMul: 0.75, dmg: 1.25, relics: [], desc: 'Attaque +25 %, mais Constitution -25 %.', unlock: 2, unlockText: 'Bats le boss du 1er étage' },
-  gardien: { name: 'Gardien', icon: '🛡️', hpMul: 1.3, dmg: 0.9, relics: ['bouclier'], desc: 'Constitution +30 %, Attaque -10 %. Les ennemis le visent plus souvent ; il porte un Bouclier.', unlock: 3, unlockText: 'Atteins le 3e étage' },
+  barde: { name: 'Héros', icon: '', hpMul: 1, dmg: 1, relics: [], desc: '', unlock: 0, unlockText: '' },
 };
 
 // Profil sans tenue (anciennes sauvegardes, tests) : les règles d'avant les stats
@@ -29,7 +28,7 @@ const ASSIST = 0.2;     // en room : +20 % de dégâts par coéquipier qui a aus
 const ULT_MAX = 100;
 const ULT_GAIN = { correct: 15, fast: 10, strong: 5, hurt: 10, team: 5 }; // remplissage de la jauge d'ultime
 
-/** Stats réelles (tenue + rôle) : pour l'affichage avant de partir et en combat. */
+/** Stats réelles du héros (role : ignoré, gardé pour les anciens appels). */
 function heroStats(role, profile) {
   const h = HEROES[role] || HEROES.barde;
   const p = { ...BASE_PROFILE, ...(profile || {}) };
@@ -151,11 +150,11 @@ function charTaken(picks, key, except = -1) {
 /**
  * Un héros de l'équipe.
  *   owner : identifiant du joueur qui le contrôle · player : son pseudo
- *   key : article de la garde-robe (personnage/tenue/coloris) · role : barde | duelliste | gardien
+ *   key : article de la garde-robe (personnage/tenue/coloris) · role : ignoré (plus de classes)
  *   profile : profil de combat de la tenue (Wardrobe.profile), figé pour toute l'expédition
  */
-function makeHero({ owner = 'moi', player = '', key = '', role = 'barde', profile = null } = {}) {
-  const r = HEROES[role] ? role : 'barde';
+function makeHero({ owner = 'moi', player = '', key = '', profile = null } = {}) {
+  const r = 'barde';
   const prof = { ...BASE_PROFILE, ...(profile || {}) };
   const hp = Math.round(prof.con * HEROES[r].hpMul);
   return { owner: String(owner), player: String(player || ''), key: String(key || prof.key || ''), role: r, profile: prof, hp, maxHp: hp, ult: 0, guard: 0, boost: 0, ko: false, items: HEROES[r].relics.slice(), native: HEROES[r].relics.slice() };
@@ -393,11 +392,7 @@ function enemyTarget(run, e) {
   if (!team.length) return -1;
   if (e.trait === 'assassin') return team.reduce((a, b) => (b.h.hp / b.h.maxHp < a.h.hp / a.h.maxHp ? b : a)).i;
   if (e.trait === 'protecteur') return team[0].i;
-  // le gardien attire les coups
-  const w = team.map(x => (x.h.role === 'gardien' ? 3 : 1));
-  let r = roll(run) * w.reduce((a, b) => a + b, 0);
-  for (let k = 0; k < team.length; k++) { r -= w[k]; if (r < 0) return team[k].i; }
-  return team[team.length - 1].i;
+  return team[Math.min(team.length - 1, Math.floor(roll(run) * team.length))].i;
 }
 
 // Dégâts d'un ennemi sur un héros
@@ -593,12 +588,11 @@ function progress(run) {
 /** Records et déblocages d'un joueur en fin de partie. role : le rôle de son héros. */
 function finish(meta, run, role) {
   const m = { bestScore: 0, bestFloor: 1, runs: 0, wins: 0, bosses: 0, ...(meta || {}) };
-  const r = role || (run.party && run.party[0] && run.party[0].role) || run.hero || 'barde';
   m.runs++;
   m.bosses += (run.stats && run.stats.bosses) || 0;
   if (run.won) {
     m.wins++;
-    m.heroWins = { ...(m.heroWins || {}), [r]: ((m.heroWins || {})[r] || 0) + 1 };
+    if ((run.party || []).length >= MAX_PARTY) m.fullWins = (m.fullWins || 0) + 1; // succès « Toute la troupe »
   }
   if (run.room) m.roomRuns = (m.roomRuns || 0) + 1;
   m.bestScore = Math.max(m.bestScore, run.score);

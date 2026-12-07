@@ -435,12 +435,10 @@ test('expédition : carte, salles accessibles, héros débloqués', () => {
   assert.strictEqual(Exp.enter(run, 2, 0), null, 'pas de saut de rangée');
   assert.strictEqual(Exp.enter(run, 0, 0), 'combat');
   assert(run.combat && run.combat.enemies.length >= 1 && run.combat.enemies.every(e => e.hp > 0));
-  assert.deepStrictEqual(Exp.unlockedHeroes({}), ['barde']);
-  assert.deepStrictEqual(Exp.unlockedHeroes({ bestFloor: 2 }), ['barde', 'duelliste']);
-  assert.strictEqual(Exp.unlockedHeroes({ bestFloor: 3 }).length, 3);
+  // plus de classes : un ancien rôle ne change plus rien
   const g = Exp.newRun('gardien', 1);
-  assert.strictEqual(g.party[0].maxHp, 130);
-  assert.deepStrictEqual(g.party[0].items, ['bouclier'], 'le gardien porte un bouclier');
+  assert.strictEqual(g.party[0].maxHp, 100);
+  assert.deepStrictEqual(g.party[0].items, []);
   assert.deepStrictEqual(Exp.newRun('barde', 42).map, Exp.newRun('barde', 42).map);
 });
 
@@ -449,7 +447,7 @@ test('expédition : équipe de 4 au plus, ennemis selon la taille de l\'équipe'
   const run = Exp.newRun({ party, seed: 5, room: true });
   assert.strictEqual(run.party.length, Exp.MAX_PARTY, '4 héros au plus');
   assert.deepStrictEqual(run.party.map(h => h.owner), ['j0', 'j1', 'j2', 'j3']);
-  assert.deepStrictEqual(run.party.map(h => h.items), [[], [], ['bouclier'], []], 'seul le gardien porte le bouclier');
+  assert.deepStrictEqual(run.party.map(h => h.items), [[], [], [], []], 'plus de bouclier de classe');
   Exp.enter(run, 0, 0);
   assert(run.combat.enemies.length >= 2, 'au moins 2 ennemis contre 4 héros');
   const solo = Exp.newRun({ party: [{ role: 'barde', profile: flatProfile() }], seed: 5 });
@@ -555,7 +553,9 @@ test('expédition : dégâts, atouts, victoire, récompenses', () => {
   const meta = Exp.finish({}, w);
   assert.strictEqual(meta.wins, 1);
   assert.strictEqual(meta.bestFloor, 4);
-  assert.strictEqual(Exp.unlockedHeroes(meta).length, 3);
+  assert.strictEqual(meta.fullWins || 0, 0, 'un seul héros : pas « Toute la troupe »');
+  const full = Exp.finish({}, { ...w, party: [1, 2, 3, 4].map(() => w.party[0]) });
+  assert.strictEqual(full.fullWins, 1);
   assert.strictEqual(Exp.combatLevel(1, 'combat', 0.1), 'facile');
   assert.strictEqual(Exp.combatLevel(3, 'boss', 0.9), 'difficile');
 });
@@ -566,16 +566,16 @@ test('expédition : objets portés par un héros jusqu\'au boss', () => {
   // le mélomane ne sert qu'à son porteur
   run.party[1].items.push('melomane');
   const a = Exp.resolveTurn(run, { ok: true, ms: 15000, level: 'facile' });
-  assert.strictEqual(a.dealt, 25, 'le barde frappe sans bonus');
+  assert.strictEqual(a.dealt, 25, 'le premier héros frappe sans bonus');
   const b = Exp.resolveTurn(run, { ok: true, ms: 15000, level: 'facile' });
-  assert.strictEqual(b.dealt, Math.round(25 * 0.9 * 1.25), 'le gardien, avec');
+  assert.strictEqual(b.dealt, Math.round(25 * 1.25), 'le second, avec');
   // récompense : choisir le héros qui porte l'objet ; 3 objets au plus
   run.combat = null;
   run.reward = { from: 'tresor', relics: ['vampire', 'trousse', 'echo'], heal: 0 };
   assert(Exp.takeReward(run, 'trousse', 0));
   assert.deepStrictEqual(run.party[0].items, ['trousse']);
   assert.strictEqual(run.party[0].maxHp, 125);
-  run.party[1].items.push('echo');
+  run.party[1].items.push('echo', 'combo');
   assert(!Exp.canHold(run, 1, 'vampire'), 'déjà 3 objets');
   run.reward = { from: 'tresor', relics: ['vampire'], heal: 0 };
   assert.strictEqual(Exp.takeReward(run, 'vampire', 1), false);
@@ -586,7 +586,7 @@ test('expédition : objets portés par un héros jusqu\'au boss', () => {
   assert.strictEqual(run.floor, 2);
   assert.deepStrictEqual(run.party[0].items, []);
   assert.strictEqual(run.party[0].maxHp, 100, 'la trousse rendue');
-  assert.deepStrictEqual(run.party[1].items, ['bouclier', 'eclair'], 'le gardien garde son bouclier');
+  assert.deepStrictEqual(run.party[1].items, ['eclair'], "l'objet du boss reste");
   assert(!Exp.relicChoices(run, false, 12).includes('eclair'), 'pas deux fois le même objet');
 });
 
@@ -597,8 +597,8 @@ test('expédition : stats de tenue, forces, faiblesses, esquive, critique, ultim
   assert.deepStrictEqual({ ...W.profile('hibiki/standard/jaune'), key: '' }, { ...std, key: '' });
   assert.notStrictEqual(std.con, str.con);
   for (const p of [std, str]) for (const g of [...p.forts, ...p.faibles]) assert(W.GENRES[g], 'genre AniList connu : ' + g);
-  assert.strictEqual(Exp.newRun('gardien', 1, std).party[0].maxHp, Math.round(std.con * 1.3));
-  assert.strictEqual(Exp.heroStats('duelliste', str).atk, Math.round(str.atk * 1.25 * 10) / 10);
+  assert.strictEqual(Exp.newRun('gardien', 1, std).party[0].maxHp, std.con, 'les stats viennent du personnage seul');
+  assert.strictEqual(Exp.heroStats('duelliste', str).atk, str.atk);
   const one = (prof, seed = 5) => {
     const r = Exp.newRun('barde', seed, prof);
     r.combat = { kind: 'combat', level: 'facile', turn: 0, target: 0, streak: 0, turns: 0, attacks: 0, enemies: [Exp.makeEnemy(1, 'combat', 0, 1, 'tempete')] };
@@ -644,7 +644,7 @@ test('expédition : anciennes sauvegardes (un seul héros) reprises', () => {
   assert.strictEqual(run.v, 3);
   assert.strictEqual(run.party.length, 1);
   assert.strictEqual(run.party[0].hp, 50);
-  assert.strictEqual(run.party[0].role, 'gardien');
+  assert.strictEqual(run.party[0].maxHp, 130, 'les PV de la sauvegarde sont gardés');
   assert.strictEqual(run.combat.enemies[0].hp, 20);
   while (run.combat) Exp.resolveTurn(run, { ok: true, ms: 0, level: 'difficile' });
   assert(run.reward);
@@ -689,7 +689,7 @@ test('expédition en room : 4 joueurs au plus, un héros chacun, combat partagé
   await until(() => guests[2].state.run);
   const run = host.state.run;
   assert.strictEqual(run.party.length, 4);
-  assert.deepStrictEqual(run.party.map(h => h.owner), ['h', 'g1', 'g2', 'g3']);
+  assert.deepStrictEqual([...run.party.map(h => h.owner)], ['h', 'g1', 'g2', 'g3']);
   assert.strictEqual(guests[1].state.run.party[1].player, 'G1');
   // un invité ne choisit pas la route ; l'hôte, si
   guests[0].act('room', { row: 0, lane: 1 });
@@ -728,8 +728,28 @@ test('expédition : un personnage une seule fois (équipe, room)', async () => {
   assert(!host.state.picks.g, 'choix refusé');
   guest.setPick({ key: 'miyu/standard/rose', role: 'barde', profile: flatProfile() });
   await until(() => host.state.picks.g);
-  assert.deepStrictEqual(host.team(), ['h', 'g']);
+  assert.deepStrictEqual([...host.team().map(x => x.uid)], ['h', 'g']);
   assert.strictEqual(host.setPick({ key: 'miyu/fall/rouge', role: 'barde', profile: flatProfile() }), false, "l'hôte non plus");
+  host.leave(); guest.leave();
+});
+
+test('expédition en room : plusieurs héros par joueur, 4 places partagées', async () => {
+  const W = loadExpRoom();
+  const bus = new Bus();
+  const api = fakeApi(fakeCatalogue(10));
+  const mk = (uid, host) => new W.ExpRoom({ room: bus.room(uid), me: { uid, name: uid.toUpperCase() }, host, api, seen: [1], mode: 'room' });
+  const heroes = (...chars) => chars.map(c => ({ key: c + '/standard/rouge', profile: flatProfile() }));
+  const host = mk('h', true);
+  await host.start({ pick: heroes('hibiki', 'miyu', 'noel', 'kuriko') });
+  await until(() => host.state.players.length === 1);
+  assert.deepStrictEqual([...host.team().map(x => Exp.charOf(x.pick.key))], ['hibiki', 'miyu', 'noel', 'kuriko'], 'seul : ses 4 héros');
+  const guest = mk('g', false);
+  await guest.start({ pick: heroes('ritsu', 'mizuki') });
+  await until(() => host.state.players.length === 2 && host.state.picks.g);
+  assert.deepStrictEqual([...host.team().map(x => x.uid + ':' + Exp.charOf(x.pick.key))], ['h:hibiki', 'g:ritsu', 'h:miyu', 'g:mizuki'], 'un par joueur d\'abord');
+  await host.begin(5);
+  await until(() => guest.state.run);
+  assert.deepStrictEqual([...guest.state.run.party.map(h => h.owner)], ['h', 'g', 'h', 'g']);
   host.leave(); guest.leave();
 });
 
@@ -895,11 +915,13 @@ test('succès : parties, salon, générique du jour, Expédition', () => {
   assert.deepStrictEqual(Succes.earned({ expedition: { run, meta: {} } }), ['exp-boss', 'exp-etage3']);
   run.over = true; run.won = true; run.stats.bosses = 3;
   let meta = Exp.finish({}, run);
-  assert.deepStrictEqual(meta.heroWins, { barde: 1 });
   assert.strictEqual(meta.bosses, 3);
   assert(!Succes.earned({ expedition: { run: null, meta } }).includes('exp-trois-heros'));
-  for (const h of ['duelliste', 'gardien']) meta = Exp.finish(meta, { ...Exp.newRun(h, 7), won: true, over: true });
+  // « Toute la troupe » : victoire avec 4 héros (ou les 3 anciennes classes, gagnées avant)
+  const four = Exp.newRun({ party: ['hibiki', 'miyu', 'noel', 'kuriko'].map(c => ({ key: c + '/standard/rouge' })), seed: 7 });
+  meta = Exp.finish(meta, { ...four, won: true, over: true });
   assert(Succes.earned({ expedition: { run: null, meta } }).includes('exp-trois-heros'));
+  assert(Succes.earned({ expedition: { run: null, meta: { heroWins: { barde: 1, duelliste: 1, gardien: 2 } } } }).includes('exp-trois-heros'));
 });
 
 test('succès : déblocage une fois, platine, recopie pour le launcher', () => {

@@ -1,7 +1,8 @@
 // Moteur d'une Expédition, le même seul et en room (comme le donjon du Nexus d'AnimeMusicQuiz).
 // L'hôte garde la partie (src/expedition.js) : il tire les extraits, juge les réponses, résout les
 // tours et envoie l'état à tout le monde. Seul, les messages restent sur le PC (LocalRoom) ;
-// en room, ils passent par Supabase Realtime, 4 joueurs au plus, un héros chacun.
+// en room, ils passent par Supabase Realtime : 4 joueurs et 4 héros au plus, chaque joueur peut en
+// amener plusieurs (les places sont partagées : un héros chacun d'abord, puis les suivants).
 //
 //   const g = new ExpRoom({ room, me: { uid, name, avatar }, host, api, seen, mode: 'solo' | 'room' });
 //   g.on('change', state => …) · g.on('turn', t => …) (charger l'extrait) · g.on('go', t => …) (le jouer)
@@ -12,6 +13,9 @@
 const XR_LOAD_WAIT_MS = 6000;   // attente du chargement de l'extrait chez tout le monde
 const XR_GRACE_MS = 900;        // réponses arrivées juste après la fin du chrono
 const XR_RESULT_MS = 9000;      // en room, résultat affiché avant l'extrait suivant (l'hôte peut passer)
+
+// Choix d'un joueur : une liste de héros (anciennes versions : un seul objet)
+const xrList = p => (Array.isArray(p) ? p : p ? [p] : []).filter(x => x && x.key);
 
 class ExpRoom {
   constructor({ room, me, host, api, seen, mode }) {
@@ -31,7 +35,7 @@ class ExpRoom {
       phase: 'lobby',   // lobby | run | end | closed
       hostKey: host ? me.uid : null,
       players: [],      // présents dans la room
-      picks: {},        // uid -> { key, role, profile } : héros choisi dans le lobby
+      picks: {},        // uid -> [{ key, profile }] : héros choisis dans le lobby (1 à 4)
       run: null,        // partie (copie de l'hôte)
       turn: null,       // { i, phase: loading | play | result, duration, level, hints, audio, startedAt, answered, outcome, info, results }
       message: '',
@@ -49,7 +53,7 @@ class ExpRoom {
   async start({ pick, run } = {}) {
     await this.room.join();
     this.room.track({ name: this.me.name, avatar: this.me.avatar || '', host: this.isHost, v: 1 });
-    if (pick) this.state.picks[this.me.uid] = pick;
+    if (pick) this.state.picks[this.me.uid] = xrList(pick);
     if (this.isHost) {
       this.seenBy[this.me.uid] = this.mySeen;
       if (run) { this.state.run = run; this.state.phase = 'run'; }
@@ -88,22 +92,35 @@ class ExpRoom {
     this.changed();
   }
 
-  /** Joueurs qui ont un héros (dans l'ordre d'arrivée, l'hôte d'abord), 4 au plus. */
+  /**
+   * Héros qui partent : [{ uid, pick }], 4 au plus. Les joueurs dans l'ordre d'arrivée (l'hôte
+   * d'abord) ; d'abord le premier héros de chacun, puis le deuxième, etc. Un personnage une fois.
+   */
   team() {
-    const order = this.state.players.map(p => p.key).filter(k => this.state.picks[k]);
+    const order = this.state.players.map(p => p.key).filter(k => xrList(this.state.picks[k]).length);
+    const lists = order.map(k => xrList(this.state.picks[k]));
     const chars = new Set();
-    return order.filter(k => {
-      const c = Exp.charOf(this.state.picks[k].key);
-      if (chars.has(c)) return false;
-      chars.add(c);
-      return true;
-    }).slice(0, Exp.MAX_PARTY);
+    const out = [];
+    for (let r = 0; out.length < Exp.MAX_PARTY && lists.some(l => l.length > r); r++) {
+      order.forEach((uid, i) => {
+        const pick = lists[i][r];
+        if (!pick || out.length >= Exp.MAX_PARTY) return;
+        const c = Exp.charOf(pick.key);
+        if (chars.has(c)) return;
+        chars.add(c);
+        out.push({ uid, pick });
+      });
+    }
+    return out;
   }
 
-  // (hôte) ce personnage est-il déjà pris par un autre joueur ?
+  /** Joueurs qui ont au moins un héros dans l'équipe. */
+  teamPlayers() { return [...new Set(this.team().map(x => x.uid))]; }
+
+  // (hôte) un de ces personnages est-il déjà pris par un autre joueur ?
   takenBy(uid, pick) {
-    const others = Object.entries(this.state.picks).filter(([k]) => k !== uid && this.state.players.some(p => p.key === k)).map(([, p]) => p);
-    return pick && Exp.charTaken(others, pick.key);
+    const others = Object.entries(this.state.picks).filter(([k]) => k !== uid && this.state.players.some(p => p.key === k)).flatMap(([, p]) => xrList(p));
+    return xrList(pick).some(x => Exp.charTaken(others, x.key));
   }
 
   /* ------------------------------- Messages reçus ------------------------------- */
@@ -112,7 +129,7 @@ class ExpRoom {
     if (this.isHost) this.hostMessage(ev, p);
     switch (ev) {
       case 'lobby':
-        if (this.isHost || (p.to && p.to !== this.me.uid)) break;
+        if (this.isHost || s.full || (p.to && p.to !== this.me.uid)) break; // room pleine : on reste dehors
         s.picks = p.picks || {};
         if (p.phase) s.phase = p.phase;
         if (p.run !== undefined) s.run = p.run;
@@ -171,8 +188,10 @@ class ExpRoom {
   }
 
   /* ------------------------------- Actions du joueur ------------------------------- */
+  /** Héros choisis par ce joueur : un objet { key, profile } ou une liste. */
   setPick(pick) {
-    if (this.isHost && this.takenBy(this.me.uid, pick)) { this.emit('taken', { key: pick.key }); return false; }
+    pick = xrList(pick);
+    if (this.isHost && this.takenBy(this.me.uid, pick)) { this.emit('taken', { keys: pick.map(x => x.key) }); return false; }
     this.state.picks[this.me.uid] = pick;
     if (this.isHost) this.sendLobby();
     else this.room.send('pick', { uid: this.me.uid, pick });
@@ -214,10 +233,10 @@ class ExpRoom {
     if (ev === 'hello' && p.uid) {
       this.seenBy[p.uid] = Array.isArray(p.seen) ? p.seen.map(Number).filter(Boolean) : [];
       if (s.phase === 'lobby') {
-        const team = this.team().filter(k => k !== p.uid);
-        if (team.length >= Exp.MAX_PARTY && p.pick) { this.room.send('full', { to: p.uid }); return; }
-        if (p.pick && this.takenBy(p.uid, p.pick)) this.room.send('taken', { to: p.uid, key: p.pick.key });
-        else if (p.pick) s.picks[p.uid] = p.pick;
+        const others = this.teamPlayers().filter(k => k !== p.uid);
+        if (others.length >= Exp.MAX_PARTY && p.pick) { this.room.send('full', { to: p.uid }); return; }
+        if (p.pick && this.takenBy(p.uid, p.pick)) this.room.send('taken', { to: p.uid, keys: xrList(p.pick).map(x => x.key) });
+        else if (p.pick) s.picks[p.uid] = xrList(p.pick);
       }
       this.sendLobby(p.uid);
       this.sendLobby();
@@ -226,10 +245,10 @@ class ExpRoom {
       }
       this.changed();
     } else if (ev === 'pick' && p.uid && s.phase === 'lobby') {
-      const team = this.team().filter(k => k !== p.uid);
-      if (team.length >= Exp.MAX_PARTY) { this.room.send('full', { to: p.uid }); return; }
-      if (this.takenBy(p.uid, p.pick)) { this.room.send('taken', { to: p.uid, key: p.pick && p.pick.key }); this.sendLobby(p.uid); return; }
-      s.picks[p.uid] = p.pick;
+      const others = this.teamPlayers().filter(k => k !== p.uid);
+      if (others.length >= Exp.MAX_PARTY) { this.room.send('full', { to: p.uid }); return; }
+      if (this.takenBy(p.uid, p.pick)) { this.room.send('taken', { to: p.uid, keys: xrList(p.pick).map(x => x.key) }); this.sendLobby(p.uid); return; }
+      s.picks[p.uid] = xrList(p.pick);
       this.sendLobby();
     } else if (ev === 'answer' && s.turn && p.i === s.turn.i && s.turn.phase === 'play') {
       this.answers[p.uid] = { text: String(p.text || '').slice(0, 200), ms: Math.max(0, +p.ms || 0) };
@@ -299,7 +318,7 @@ class ExpRoom {
     names[this.me.uid] = this.me.name;
     let party;
     if (this.mode === 'solo') party = (this.soloParty || []).map(h => ({ ...h, owner: this.me.uid, player: this.me.name }));
-    else party = this.team().map(k => ({ owner: k, player: names[k] || '', ...s.picks[k] }));
+    else party = this.team().map(({ uid, pick }) => ({ ...pick, owner: uid, player: names[uid] || '' }));
     if (!party.length) return;
     s.run = Exp.newRun({ party, seed, room: this.mode === 'room' });
     s.phase = 'run';

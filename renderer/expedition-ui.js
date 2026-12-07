@@ -5,12 +5,23 @@
 
 const X = {
   game: null, mode: 'solo', code: '', meta: {}, saved: null, wr: null, art: {}, seen: [],
-  team: [], roomPick: null, key: '', tick: null, ended: null,
+  team: [], key: '', tick: null, ended: null, // team : [{ key }], gardée dans meta.team
 };
 
-const ROLE_ORDER = ['barde', 'duelliste', 'gardien'];
+function xSaveMeta() { X.meta.team = X.team.map(h => h.key); return api.expSave({ run: X.saved, meta: X.meta }); }
 
-function xSaveMeta() { return api.expSave({ run: X.saved, meta: X.meta }); }
+// Équipe valide : personnages possédés, chacun une fois, 4 au plus
+function cleanTeam(keys) {
+  const owned = ownedKeys();
+  const seen = new Set();
+  return (keys || []).filter(k => owned.includes(k) && !seen.has(Exp.charOf(k)) && seen.add(Exp.charOf(k))).slice(0, Exp.MAX_PARTY);
+}
+// Équipe par défaut : le personnage porté, puis tes autres personnages (une tenue chacun), 4 au plus
+function defaultTeam() {
+  const keys = [];
+  for (let k = freeKey(keys); k && keys.length < Exp.MAX_PARTY; k = freeKey(keys)) keys.push(k);
+  return keys;
+}
 
 function xStop() {
   Clip.reset();
@@ -38,11 +49,11 @@ async function openExpedition(join) {
   X.seen = await api.seenIds();
   X.wr = await api.wardrobeGet().catch(() => null);
   X.art = await api.expArt().catch(() => ({})) || {};
-  const eq = (X.wr && X.wr.equipped) || Wardrobe.FIRST;
-  const eqKey = Wardrobe.key(eq.char, eq.outfit, eq.color);
-  const roles = Exp.unlockedHeroes(X.meta);
-  if (!X.team.length || !X.team.every(h => ownedKeys().includes(h.key)) || new Set(X.team.map(h => Exp.charOf(h.key))).size !== X.team.length) X.team = [{ key: eqKey, role: roles[roles.length - 1] || 'barde' }];
-  if (!X.roomPick || !ownedKeys().includes(X.roomPick.key)) X.roomPick = { key: eqKey, role: roles[roles.length - 1] || 'barde' };
+  // l'équipe de la dernière fois (gardée entre les sessions), sinon tes personnages
+  let keys = cleanTeam(X.team.length ? X.team.map(h => h.key) : X.meta.team || (X.saved && X.saved.party.map(h => h.key)));
+  if (!keys.length) keys = defaultTeam();
+  if (!keys.length) { const eq = (X.wr && X.wr.equipped) || Wardrobe.FIRST; keys = [Wardrobe.key(eq.char, eq.outfit, eq.color)]; }
+  X.team = keys.map(key => ({ key }));
   if (join) return xOpenRoom(join, false);
   setPresence({ details: 'Expédition', state: X.saved ? `Étage ${X.saved.floor} sur ${Exp.FLOORS}` : 'Prépare son équipe' });
   xHub();
@@ -70,13 +81,14 @@ function enemyArt(e, pose = 'base') {
   return `<div class="b-emoji">${e.icon || '👾'}</div>`;
 }
 
-// Nom affiché d'un héros : le pseudo du joueur en room, le rôle et le coloris seul
+// Nom affiché d'un héros : son personnage (un personnage n'est qu'une fois dans l'équipe)
 function heroLabel(h) {
   if (!h) return '';
-  if (X.mode === 'room' && h.player) return h.player;
   const it = Wardrobe.item(h.key);
-  return it ? it.ch.name : Exp.HEROES[h.role].name; // un personnage n'est qu'une fois dans l'équipe
+  return it ? it.ch.name : (h.player || 'Héros');
 }
+// En room : le joueur qui contrôle le héros
+const heroOwner = h => (X.mode === 'room' && h && h.player ? h.player : '');
 
 const charLv = key => Wardrobe.charLevel(X.wr || {}, Exp.charOf(key));
 const heroProfile = key => Wardrobe.profile(key, charLv(key));
@@ -96,10 +108,6 @@ function itemName(k) {
 }
 
 /* ------------------------------------ Accueil ------------------------------------ */
-function roleSelect(cls, value, idx) {
-  const roles = Exp.unlockedHeroes(X.meta);
-  return `<select class="text-input ${cls}" data-i="${idx}">${ROLE_ORDER.map(r => `<option value="${r}" ${r === value ? 'selected' : ''} ${roles.includes(r) ? '' : 'disabled'}>${Exp.HEROES[r].icon} ${esc(Exp.HEROES[r].name)}${roles.includes(r) ? '' : ' 🔒'}</option>`).join('')}</select>`;
-}
 // Bouton qui ouvre le choix du personnage (liste façon Discord)
 function skinButton(value, idx) {
   const it = Wardrobe.item(value);
@@ -112,18 +120,36 @@ function levelLine(key) {
   return `<div class="lvl"><b>Niv. ${lv.level}</b>${lv.max ? ' <span class="muted small">(max)</span>' : `<div class="xpbar" title="${lv.into} / ${lv.need} XP"><i style="width:${(lv.into / lv.need) * 100}%"></i></div><span class="muted small">${lv.into} / ${lv.need} XP</span>`}</div>`;
 }
 
-function heroSlot(h, i, removable, taken = []) {
-  const st = Exp.heroStats(h.role, heroProfile(h.key));
+function heroSlot(h, i, removable) {
+  const st = Exp.heroStats('', heroProfile(h.key));
   return `<div class="team-slot">
     <div class="team-art">${heroArt(h.key, '', 70)}</div>
     <div class="team-fields">
       ${skinButton(h.key, i)}
-      ${roleSelect('slot-role', h.role, i)}
       ${levelLine(h.key)}
-      <div class="muted small">${st.con} PV · Attaque ${st.atk} · ${esc(Exp.HEROES[h.role].desc)}</div>
+      <div class="muted small">${st.con} PV · Attaque ${st.atk} · Défense ${st.def} % · Rapidité ${st.rap} % · Précision ${st.pre} %</div>
     </div>
     ${removable ? `<button class="icon-btn slot-del" data-i="${i}" title="Retirer">✕</button>` : ''}
   </div>`;
+}
+
+// Éditeur d'équipe (solo et room) : onChange() après chaque modification
+function teamEditor(takenChars = []) {
+  const team = X.team;
+  const used = team.map(x => x.key).concat(ownedKeys().filter(k => takenChars.includes(Exp.charOf(k))));
+  return `<div class="team">${team.map((h, i) => heroSlot(h, i, team.length > 1)).join('')}</div>
+    ${team.length < Exp.MAX_PARTY && freeKey(used) ? '<button class="btn ghost" id="addHero">+ Ajouter un héros</button>' : ''}`;
+}
+function bindTeamEditor(onChange, takenChars = []) {
+  const team = X.team;
+  view.querySelectorAll('.hero-pick').forEach(b => { b.onclick = () => { const i = +b.dataset.i; window.openCharPicker({ data: X.wr, value: team[i].key, taken: team.filter((x, j) => j !== i).map(x => Exp.charOf(x.key)).concat(takenChars), title: `Héros ${i + 1}`, onPick: k => { const before = team[i].key; team[i].key = k; onChange({ undo: () => { team[i].key = before; } }); } }); }; });
+  view.querySelectorAll('.slot-del').forEach(b => { b.onclick = () => { team.splice(+b.dataset.i, 1); onChange({}); }; });
+  const add = $('#addHero');
+  if (add) add.onclick = () => {
+    const k = freeKey(team.map(x => x.key).concat(ownedKeys().filter(o => takenChars.includes(Exp.charOf(o)))));
+    if (k) team.push({ key: k });
+    onChange({ undo: () => team.pop() });
+  };
 }
 
 function xHub() {
@@ -139,9 +165,8 @@ function xHub() {
       <div class="card">
         <h2>Partir seul <span class="muted small">· tu mènes jusqu'à 4 héros</span></h2>
         ${X.saved ? `<div class="note" style="margin:0 0 12px">Expédition en cours : étage ${X.saved.floor} sur ${Exp.FLOORS}, ${X.saved.party.length} héros. <button class="btn primary" id="resume">Reprendre</button> <button class="btn ghost" id="drop">Abandonner</button></div>` : ''}
-        <div class="team">${team.map((h, i) => heroSlot(h, i, team.length > 1, team.filter((x, j) => j !== i).map(x => x.key))).join('')}</div>
-        ${team.length < Exp.MAX_PARTY && freeKey(team.map(x => x.key)) ? '<button class="btn ghost" id="addHero">+ Ajouter un héros</button>' : ''}
-        <div class="muted small" style="margin-top:8px">Chaque héros est un personnage différent, avec une tenue de ta garde-robe et un rôle. Les personnages gagnent de l'expérience en Expédition (niveau 50 au plus) : +1,5 % de Constitution et d'Attaque par niveau.</div>
+        ${teamEditor()}
+        <div class="muted small" style="margin-top:8px">Chaque héros est un personnage différent, avec une tenue de ta garde-robe et ses propres stats. Les personnages gagnent de l'expérience en Expédition (niveau 50 au plus) : +1,5 % de Constitution et d'Attaque par niveau.</div>
         <div class="actions" style="justify-content:flex-start">
           <button class="btn primary big" id="go" ${S.st.catalogue.playable ? '' : 'disabled'}>${S.st.catalogue.playable ? (X.saved ? 'Nouvelle expédition' : 'Partir en expédition') : 'Catalogue en préparation…'}</button>
           <button class="btn ghost" id="back">Accueil</button>
@@ -150,7 +175,7 @@ function xHub() {
       <div>
         <div class="card" style="margin-bottom:16px">
           <h2>Jouer à plusieurs</h2>
-          <p class="muted small" style="line-height:1.5">Une room de 4 joueurs au plus, un héros chacun. Tout le monde entend le même extrait et répond ; si plusieurs joueurs trouvent, le coup est plus fort.</p>
+          <p class="muted small" style="line-height:1.5">Une room de 4 joueurs au plus et 4 héros en tout : chacun amène les siens (un par joueur d'abord). Tout le monde entend le même extrait et répond ; si plusieurs joueurs trouvent, le coup est plus fort.</p>
           <div class="actions" style="justify-content:flex-start;margin-top:8px">
             <button class="btn primary" id="create" ${canSalon() ? '' : 'disabled'}>Créer une room</button>
           </div>
@@ -168,17 +193,12 @@ function xHub() {
             <div class="fact"><b>${m.runs || 0}</b><span>expéditions</span></div>
             <div class="fact"><b>${m.wins || 0}</b><span>victoires</span></div>
           </div>
-          <div class="note">Salles : ⚔️ combat · 💀 élite · 🔥 repos · 🎁 trésor · ❓ mystère · 👑 boss. Rôles débloqués : Duelliste en battant le 1er boss, Gardien en atteignant le 3e étage.</div>
+          <div class="note">Salles : ⚔️ combat · 💀 élite · 🔥 repos · 🎁 trésor · ❓ mystère · 👑 boss.</div>
         </div>
       </div>
     </div>
   </div>`;
-  const redraw = () => xHub();
-  view.querySelectorAll('.hero-pick').forEach(b => { b.onclick = () => { const i = +b.dataset.i; window.openCharPicker({ data: X.wr, value: team[i].key, taken: team.filter((x, j) => j !== i).map(x => Exp.charOf(x.key)), title: `Héros ${i + 1}`, onPick: k => { team[i].key = k; redraw(); } }); }; });
-  view.querySelectorAll('.slot-role').forEach(s => { s.onchange = () => { team[+s.dataset.i].role = s.value; redraw(); }; });
-  view.querySelectorAll('.slot-del').forEach(b => { b.onclick = () => { team.splice(+b.dataset.i, 1); redraw(); }; });
-  const add = $('#addHero');
-  if (add) add.onclick = () => { const k = freeKey(team.map(x => x.key)); if (k) team.push({ key: k, role: team[team.length - 1].role }); redraw(); };
+  bindTeamEditor(() => { xSaveMeta(); xHub(); });
   $('#back').onclick = xLeave;
   $('#go').onclick = async () => {
     if (X.saved && !confirm("Une expédition est en cours : la nouvelle la remplace (l'ancienne compte comme abandonnée). Continuer ?")) return;
@@ -225,12 +245,17 @@ function xAttach(g) {
     toast(`${h.profile.ultime.icon} ${heroLabel(h)} : ${h.profile.ultime.name} (${bits.join(', ')})`, 3200);
   });
   g.on('end', run => xEnded(run));
-  g.on('taken', p => {
-    const it = Wardrobe.item(p.key);
-    toast(`${it ? it.ch.name : 'Ce personnage'} est déjà pris par un autre joueur : choisis-en un autre.`, 3600);
-    const others = Object.entries(g.state.picks).filter(([k]) => k !== g.me.uid).map(([, x]) => x.key);
-    const k = freeKey(others);
-    if (k) { X.roomPick.key = k; g.setPick(xPickPayload()); }
+  g.on('taken', () => {
+    // personnages déjà pris par les autres joueurs : on les retire de ton équipe
+    const taken = roomTakenChars(g);
+    const before = X.team.length;
+    X.team = X.team.filter(h => !taken.includes(Exp.charOf(h.key)));
+    if (!X.team.length) {
+      const k = freeKey(ownedKeys().filter(o => taken.includes(Exp.charOf(o))));
+      if (k) X.team.push({ key: k });
+    }
+    toast(before > X.team.length ? 'Un de tes personnages est déjà pris par un autre joueur : il reste au camp.' : 'Ce personnage est déjà pris par un autre joueur.', 3600);
+    if (X.team.length) g.setPick(xPickPayload());
     X.key = '';
     xRender();
   });
@@ -248,7 +273,7 @@ async function xStartSolo(saved) {
     for (const h of saved.party) h.owner = m.uid;
     g.resume(saved);
   } else {
-    g.soloParty = X.team.map(h => ({ key: h.key, role: h.role, profile: heroProfile(h.key) }));
+    g.soloParty = X.team.map(h => ({ key: h.key, profile: heroProfile(h.key) }));
     await g.begin(Date.now());
   }
   setPresence({ details: 'Expédition', state: `Étage ${g.state.run.floor} sur ${Exp.FLOORS} · ${g.state.run.party.length} héros` });
@@ -277,17 +302,18 @@ async function xOpenRoom(code, host) {
   xRender();
 }
 
-const xPickPayload = () => ({ key: X.roomPick.key, role: X.roomPick.role, profile: heroProfile(X.roomPick.key) });
+// Tes héros pour la room (les 4 places sont partagées entre les joueurs)
+const xPickPayload = () => X.team.map(h => ({ key: h.key, profile: heroProfile(h.key) }));
+// Personnages choisis par les autres joueurs présents
+const roomTakenChars = g => Object.entries(g.state.picks).filter(([k]) => k !== g.me.uid && g.state.players.some(p => p.key === k))
+  .flatMap(([, x]) => (Array.isArray(x) ? x : [x])).filter(Boolean).map(x => Exp.charOf(x.key));
 
 async function xEnded(run) {
   Clip.stop();
   clearInterval(X.tick);
   const g = X.game;
-  const mine = run.party.find(h => h.owner === (g && g.me.uid)) || run.party[0];
-  const before = Exp.unlockedHeroes(X.meta);
-  X.meta = Exp.finish(X.meta, run, mine && mine.role);
-  const after = Exp.unlockedHeroes(X.meta);
-  X.ended = { run, newRoles: after.filter(r => !before.includes(r)), record: run.score >= (X.meta.bestScore || 0) && run.score > 0 };
+  X.meta = Exp.finish(X.meta, run);
+  X.ended = { run, record: run.score >= (X.meta.bestScore || 0) && run.score > 0 };
   if (X.mode === 'solo') X.saved = null;
   await xSaveMeta();
   // expérience : tous les héros en solo, le sien en room
@@ -340,33 +366,34 @@ function xLobby() {
   const team = g.team();
   const names = {};
   for (const p of s.players) names[p.key] = p;
+  const taken = roomTakenChars(g);
+  const mineIn = team.filter(x => x.uid === g.me.uid).length;
+  const watchers = s.players.filter(p => !team.some(x => x.uid === p.key)).length;
   view.innerHTML = `<div class="page exp"><div class="setup">
     <div class="card">
-      <h2>Ton héros</h2>
-      ${heroSlot(X.roomPick, 0, false, Object.entries(s.picks).filter(([k]) => k !== g.me.uid && s.players.some(p => p.key === k)).map(([, x]) => x.key))}
+      <h2>Tes héros</h2>
+      ${teamEditor(taken)}
+      ${mineIn < X.team.length ? `<div class="muted small" style="margin-top:6px">${X.team.length - mineIn} de tes héros reste${X.team.length - mineIn > 1 ? 'nt' : ''} au camp : 4 places en tout, une par joueur d'abord.</div>` : ''}
       <h2 style="margin-top:20px">L'équipe <span class="muted small">· ${team.length} / ${Exp.MAX_PARTY}</span></h2>
-      <div class="room-team">${team.map(k => { const p = s.picks[k]; return `<div class="room-hero">${heroArt(p.key, '', 56)}<div><b>${esc((names[k] || {}).name || '…')}</b>${(names[k] || {}).host ? ' <span class="tag">Hôte</span>' : ''}<div class="muted small">${Exp.HEROES[p.role].icon} ${esc(Exp.HEROES[p.role].name)} · ${esc(itemName(p.key))} · niv. ${(p.profile && p.profile.level) || 1}</div></div></div>`; }).join('') || '<div class="muted">…</div>'}</div>
-      ${s.players.length > team.length ? `<div class="muted small">${s.players.length - team.length} spectateur${s.players.length - team.length > 1 ? 's' : ''}</div>` : ''}
+      <div class="room-team">${team.map(({ uid, pick: p }) => `<div class="room-hero">${heroArt(p.key, '', 56)}<div><b>${esc(itemName(p.key).split(' · ')[0])}</b> <span class="muted small">· ${esc((names[uid] || {}).name || '…')}</span>${(names[uid] || {}).host ? ' <span class="tag">Hôte</span>' : ''}<div class="muted small">${esc(itemName(p.key).split(' · ').slice(1).join(' · '))} · niv. ${(p.profile && p.profile.level) || 1}</div></div></div>`).join('') || '<div class="muted">…</div>'}</div>
+      ${watchers ? `<div class="muted small">${watchers} spectateur${watchers > 1 ? 's' : ''}</div>` : ''}
     </div>
     <div class="card">
       <h2>Code de la room</h2>
       <div class="code-big">${esc(X.code)}</div>
-      <p class="muted small" style="line-height:1.5">Donne ce code à tes amis (Expédition → Rejoindre), ou laisse-les cliquer sur « Rejoindre » sur ton activité dans le launcher. 4 joueurs au plus, un héros chacun.</p>
+      <p class="muted small" style="line-height:1.5">Donne ce code à tes amis (Expédition → Rejoindre), ou laisse-les cliquer sur « Rejoindre » sur ton activité dans le launcher. 4 joueurs et 4 héros au plus : chacun peut en amener plusieurs, un par joueur d'abord.</p>
       <p class="muted small" style="line-height:1.5">L'hôte choisit la route et les atouts. Chacun gère son héros : son ultime, et la cible quand c'est son tour.</p>
       <div class="actions" style="justify-content:stretch;flex-direction:column">
         ${g.isHost ? `<button class="btn primary big" id="start" ${team.length ? '' : 'disabled'}>Partir en expédition</button>` : '<div class="muted" style="text-align:center">L\'hôte lancera l\'expédition.</div>'}
         <button class="btn ghost" id="leave">Quitter la room</button>
       </div>
     </div></div></div>`;
-  const others = Object.entries(s.picks).filter(([k]) => k !== g.me.uid && s.players.some(p => p.key === k)).map(([, x]) => Exp.charOf(x.key));
-  view.querySelectorAll('.hero-pick').forEach(b => { b.onclick = () => window.openCharPicker({ data: X.wr, value: X.roomPick.key, taken: others, title: 'Ton héros', onPick: k => {
-    const before = X.roomPick.key;
-    X.roomPick.key = k;
-    if (g.setPick(xPickPayload()) === false) { X.roomPick.key = before; toast('Ce personnage est déjà pris par un autre joueur.'); }
+  bindTeamEditor(({ undo }) => {
+    if (g.setPick(xPickPayload()) === false && undo) { undo(); toast('Ce personnage est déjà pris par un autre joueur.'); }
+    xSaveMeta();
     X.key = '';
     xRender();
-  } }); });
-  view.querySelectorAll('.slot-role').forEach(x => { x.onchange = () => { X.roomPick.role = x.value; g.setPick(xPickPayload()); }; });
+  }, taken);
   const st = $('#start');
   if (st) st.onclick = async () => {
     if (!S.st.catalogue.playable) return toast('Le catalogue est encore en préparation.');
@@ -427,7 +454,7 @@ function xMap() {
       <div class="card exp-side">
         <h2>Étage ${r.floor} : ${['', 'Les Coulisses', 'Le Studio', 'La Grande Scène'][r.floor] || ''}</h2>
         <p class="muted" style="line-height:1.5">${g.isHost ? 'Choisis la prochaine salle sur la carte (en bas, le départ ; en haut, le boss).' : "L'hôte choisit la prochaine salle."}</p>
-        <div class="party-list">${r.party.map(h => `<div class="pl ${h.ko ? 'ko' : ''}">${heroArt(h.key, 'head', 30)}<div class="grow"><b>${esc(heroLabel(h))}</b> <span class="muted small">${Exp.HEROES[h.role].icon} ${esc(Exp.HEROES[h.role].name)}</span><div class="hp"><i style="width:${(h.hp / h.maxHp) * 100}%"></i></div></div><span class="small">${h.ko ? 'KO' : `${h.hp} / ${h.maxHp}`}</span></div>`).join('')}</div>
+        <div class="party-list">${r.party.map(h => `<div class="pl ${h.ko ? 'ko' : ''}">${heroArt(h.key, 'head', 30)}<div class="grow"><b>${esc(heroLabel(h))}</b>${heroOwner(h) ? ` <span class="muted small">${esc(heroOwner(h))}</span>` : ''}<div class="hp"><i style="width:${(h.hp / h.maxHp) * 100}%"></i></div></div><span class="small">${h.ko ? 'KO' : `${h.hp} / ${h.maxHp}`}</span></div>`).join('')}</div>
         <div class="legend">${Object.values(Exp.ROOMS).map(x => `<span>${x.icon} ${x.name}</span>`).join('')}</div>
         <div class="note">Génériques : ${['', 'surtout faciles', 'surtout moyens', 'moyens et difficiles'][r.floor]} ; plus durs contre les élites et le boss.</div>
         <div class="actions" style="justify-content:flex-start">
@@ -532,7 +559,7 @@ function heroesHtml() {
         <span class="nx-name">${esc(heroLabel(h))}</span>
         <i class="nx-bar" style="width:${(h.hp / h.maxHp) * 100}%"></i>
       </div>
-      <div class="nx-sub">niv. ${h.profile.level || 1} · ${Exp.HEROES[h.role].icon} ${esc(Exp.HEROES[h.role].name)}${h.guard ? ' · 🛡️' : ''}${h.boost ? ` · ✨×${String(h.boost).replace('.', ',')}` : ''}</div>
+      <div class="nx-sub">niv. ${h.profile.level || 1}${heroOwner(h) ? ` · ${esc(heroOwner(h))}` : ''}${h.guard ? ' · 🛡️' : ''}${h.boost ? ` · ✨×${String(h.boost).replace('.', ',')}` : ''}</div>
     </div>`;
   }).join('');
 }
@@ -604,7 +631,7 @@ function xStageHtml() {
   }
   if (t.phase === 'play') {
     return `
-      <div class="turn-label">Tour de <b>${esc(heroLabel(actor))}</b>${run.combat && c.enemies[c.target] ? ` · cible : ${esc(c.enemies[c.target].name)}` : ''}</div>
+      <div class="turn-label">Tour de <b>${esc(heroLabel(actor))}</b>${heroOwner(actor) ? ` (${esc(heroOwner(actor))})` : ''}${run.combat && c.enemies[c.target] ? ` · cible : ${esc(c.enemies[c.target].name)}` : ''}</div>
       <div class="timer small"><svg viewBox="0 0 100 100"><defs><linearGradient id="tgrad"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--cyan)"/></linearGradient></defs>
         <circle class="track" cx="50" cy="50" r="44"/><circle class="bar" id="tbar" cx="50" cy="50" r="44" stroke-dasharray="276.5" stroke-dashoffset="0"/></svg>
         <div class="num" id="tnum">${t.duration}</div></div>
@@ -763,14 +790,14 @@ function xBindPlay() {
 /* ------------------------------------- Fin ------------------------------------- */
 function xEnd() {
   X.key = 'end';
-  const { run, newRoles, record } = X.ended;
+  const { run, record } = X.ended;
   const s = run.stats;
   view.innerHTML = `<div class="page exp">
     <div class="card exp-panel">
       <div class="big-ico">${run.won ? '🏆' : '💫'}</div>
       <h2>${run.won ? 'Expédition réussie !' : run.party.every(h => h.ko) ? 'Expédition terminée' : 'Expédition abandonnée'}</h2>
       <p>${run.won ? 'Votre équipe a vaincu les trois boss.' : `L'équipe est allée jusqu'à l'étage ${run.floor}.`}</p>
-      <div class="end-team">${run.party.map(h => `<div class="room-hero">${heroArt(h.key, run.won ? 'right' : h.ko ? 'wrong' : '', 56)}<div><b>${esc(heroLabel(h))}</b><div class="muted small">${Exp.HEROES[h.role].icon} ${esc(Exp.HEROES[h.role].name)} · ${h.ko ? 'KO' : `${h.hp} / ${h.maxHp} PV`}</div></div></div>`).join('')}</div>
+      <div class="end-team">${run.party.map(h => `<div class="room-hero">${heroArt(h.key, run.won ? 'right' : h.ko ? 'wrong' : '', 56)}<div><b>${esc(heroLabel(h))}</b><div class="muted small">${heroOwner(h) ? `${esc(heroOwner(h))} · ` : ''}${h.ko ? 'KO' : `${h.hp} / ${h.maxHp} PV`}</div></div></div>`).join('')}</div>
       <div style="font-size:44px;font-weight:900;margin:6px 0">${run.score} pts</div>
       ${record ? '<div class="tag">Nouveau record !</div>' : ''}
       <div class="facts" style="margin-top:18px">
@@ -779,7 +806,6 @@ function xEnd() {
         <div class="fact"><b>${s.damage}</b><span>dégâts infligés</span></div>
       </div>
       ${X.ended.levels && X.ended.levels.length ? `<div class="xp-gains">${X.ended.levels.map(l => { const ch = Wardrobe.CHARACTERS[l.char]; return `<span class="pill ${l.after > l.before ? 'good' : ''}">${esc(ch ? ch.name : l.char)} : +${l.gained} XP${l.after > l.before ? ` · niveau ${l.after} !` : ` · niv. ${l.after}`}</span>`; }).join('')}</div>` : ''}
-      ${newRoles.length ? `<div class="note" style="font-size:15px">Nouveau rôle débloqué : <b>${newRoles.map(h => Exp.HEROES[h].icon + ' ' + esc(Exp.HEROES[h].name)).join(', ')}</b></div>` : ''}
       <div class="actions" style="justify-content:center">
         <button class="btn primary big" id="again">${X.mode === 'room' ? 'Retour à l\'Expédition' : 'Nouvelle expédition'}</button>
         <button class="btn big" id="home">Accueil</button>

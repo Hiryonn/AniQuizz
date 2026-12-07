@@ -75,7 +75,8 @@ function earned(ctx) {
     'exp-victoire': (+meta.wins || 0) >= 1 || !!(run && run.won),
     'premier-achat': [...owned].some(k => !free.has(k)),
     'garde-robe': fullChar,
-    'exp-trois-heros': ['barde', 'duelliste', 'gardien'].every(h => heroWins.includes(h)),
+    // équipe complète (4 héros) victorieuse ; avant : les trois anciennes classes
+    'exp-trois-heros': (+meta.fullWins || 0) >= 1 || ['barde', 'duelliste', 'gardien'].every(h => heroWins.includes(h)),
   };
   return DEFS.map(a => a.id).filter(id => ok[id]);
 }
