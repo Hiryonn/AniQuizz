@@ -157,9 +157,10 @@ function msToNextDay() {
 // Illustrations des personnages : trop lourdes pour le logiciel (7 Go), elles sont téléchargées
 // depuis GitHub quand elles s'affichent (adresse aqart://art/<chemin>), puis gardées en cache.
 // src/art-manifest.json (scripts/art-manifest.js) dit lesquelles existent. Sans image : silhouette.
-const ART_MANIFEST = (() => { try { return require('./src/art-manifest.json'); } catch { return { files: [] }; } })();
-const ART_FILES = new Set(ART_MANIFEST.files);
-let ART_DIR; // cache : <userData>/illustrations/<commit>/…
+const ART_MANIFEST = (() => { try { return require('./src/art-manifest.json'); } catch { return { files: {} }; } })();
+// files : chemin -> empreinte git (anciens manifestes : liste de chemins)
+const ART_FILES = new Map(Array.isArray(ART_MANIFEST.files) ? ART_MANIFEST.files.map(f => [f, null]) : Object.entries(ART_MANIFEST.files || {}));
+let ART_DIR; // cache : <userData>/illustrations/<2 car.>/<empreinte>.<ext>, gardé d'une version à l'autre
 const artUrl = rel => 'aqart://art/' + rel.split('/').map(encodeURIComponent).join('/');
 let artCache = null;
 function wardrobeArt() {
@@ -194,7 +195,8 @@ async function serveArt(request) {
   const rel = new URL(request.url).pathname.replace(/^\/+/, '').split('/').map(decodeURIComponent).join('/');
   if (!ART_FILES.has(rel)) return new Response('introuvable', { status: 404 });
   const type = rel.endsWith('.webp') ? 'image/webp' : 'image/png';
-  const file = path.join(ART_DIR, ...rel.split('/'));
+  const sha = ART_FILES.get(rel);
+  const file = sha ? path.join(ART_DIR, sha.slice(0, 2), sha + path.extname(rel)) : path.join(ART_DIR, String(ART_MANIFEST.ref).slice(0, 12), ...rel.split('/'));
   if (!artPending.has(rel) && !fs.existsSync(file)) {
     const url = `https://raw.githubusercontent.com/${ART_MANIFEST.repo}/${ART_MANIFEST.ref}/assets/personnages/${rel.split('/').map(encodeURIComponent).join('/')}`;
     artPending.set(rel, (async () => {
@@ -454,7 +456,7 @@ app.whenReady().then(async () => {
   for (const m of [themes, frtitles, cloud]) m.setFetch(nf);
   DATA_DIR = path.join(app.getPath('userData'), 'data');
   fs.mkdirSync(DATA_DIR, { recursive: true });
-  ART_DIR = path.join(app.getPath('userData'), 'illustrations', String(ART_MANIFEST.ref || 'local').slice(0, 12));
+  ART_DIR = path.join(app.getPath('userData'), 'illustrations');
   protocol.handle('aqart', serveArt);
   loadAll();
   catalogue = new Catalogue(store.catalogue, {
