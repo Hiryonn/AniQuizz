@@ -178,6 +178,10 @@ class ExpRoom {
       case 'ult':
         this.emit('ult', p);
         break;
+      case 'hints':
+        // indices d'une capacité utilisée pendant l'extrait
+        if (s.turn && s.turn.i === p.i) s.turn.hints = [...new Set([...(s.turn.hints || []), ...(p.hints || [])])];
+        break;
       case 'closed':
         if (!this.isHost) { s.phase = 'closed'; s.message = "L'hôte a fermé la room."; }
         break;
@@ -214,7 +218,8 @@ class ExpRoom {
   }
   loadedTurn(i, ok) { this.room.send('loaded', { i, uid: this.me.uid, ok: !!ok }); }
 
-  /** Actions de jeu : target (i), ult (hero), joker, room (row, lane), reward (id), event, next. */
+  /** Actions de jeu : target (i), ult (hero, target, kind), move (hero, dir), fuwagi-buy (id, target), fuwagi-close,
+   *  room (row, lane), reward (id), event, shop-buy (id, hero), shop-heal (hero), shop-done, next. */
   act(type, data = {}) { this.room.send('act', { uid: this.me.uid, type, ...data }); }
 
   /* ------------------------------------ Hôte ------------------------------------ */
@@ -279,15 +284,36 @@ class ExpRoom {
       if (Exp.setTarget(run, +p.i)) this.sendState();
     } else if (p.type === 'ult' && c) {
       if (!mine(+p.hero)) return;
-      const r = Exp.useUlt(run, +p.hero);
-      if (r) { this.room.send('ult', { ...r, uid: p.uid }); this.sendState(); }
-    } else if (p.type === 'joker' && c && this.state.turn && this.state.turn.phase === 'play') {
-      if (!(isHost || mine(c.turn))) return;
-      this.jokerUsed = true;
-      if (this.endTurn) this.endTurn();
+      const r = Exp.useUlt(run, +p.hero, p.target != null ? { i: +p.target, kind: p.kind } : null);
+      if (!r) return;
+      this.room.send('ult', { ...r, uid: p.uid });
+      // indices : tout de suite sur l'extrait en cours (comme dans le Nexus), sinon sur le suivant
+      const t = this.state.turn;
+      if (r.reveal && this.curClip && t && (t.phase === 'play' || t.phase === 'loading')) {
+        const hints = Exp.clipHints(run, this.curClip.info);
+        if (hints.length) this.room.send('hints', { i: t.i, hints });
+      }
+      this.sendState();
+    } else if (p.type === 'move' && c) {
+      // échanger sa place avec un voisin (à la fin du tour) ; dir 0 : annuler
+      if (!mine(+p.hero)) return;
+      if (+p.dir ? Exp.requestMove(run, +p.hero, +p.dir) : Exp.cancelMove(run, +p.hero)) this.sendState();
+    } else if ((p.type === 'fuwagi-buy' || p.type === 'fuwagi-close') && c && c.fuwagi) {
+      // boutique de Fuwagi : le joueur de Fuwagi (ou l'hôte) achète
+      if (!(mine(c.fuwagi.hero) || isHost)) return;
+      if (p.type === 'fuwagi-close') { Exp.closeFuwagi(run); this.sendState(); return; }
+      const r = Exp.buyFuwagi(run, p.id, p.target != null ? +p.target : null);
+      if (r) { this.room.send('ult', { hero: c.fuwagi.hero, type: 'achat', ...r, uid: p.uid }); this.sendState(); }
     } else if (!isHost) {
       return;
-    } else if (p.type === 'room' && !c && !run.reward && !run.event) {
+    } else if (p.type === 'shop-buy' && run.shop) {
+      if (Exp.buyShop(run, p.id, +p.hero)) this.sendState();
+    } else if (p.type === 'shop-heal' && run.shop) {
+      if (Exp.healShop(run, +p.hero)) this.sendState();
+    } else if (p.type === 'shop-done' && run.shop) {
+      Exp.closeShop(run);
+      this.sendState(true);
+    } else if (p.type === 'room' && !c && !run.reward && !run.event && !run.shop) {
       if (Exp.enter(run, +p.row, +p.lane)) { this.sendState(true); if (run.combat) this.combatLoop(); }
     } else if (p.type === 'reward' && run.reward) {
       if (!Exp.takeReward(run, p.id || null, p.hero)) return;
@@ -395,26 +421,12 @@ class ExpRoom {
         const dur = Exp.duration(run);
         const room = Math.max(0, (clip.audio.length || 30) - dur - 1);
         const start = 5 + Math.floor(Math.random() * Math.max(1, Math.min(35, room)));
-        const hints = [];
-        if (Exp.has(run, 'partition') && clip.info.year) hints.push(`📜 ${clip.info.year}`);
-        if (Exp.has(run, 'initiale')) {
-          const t = clip.info.titles || {};
-          const m = String(t.fr || t.english || t.romaji || '').trim();
-          if (m) hints.push(`🔎 ${m[0].toUpperCase()}…`);
-        }
-        // Ultime « indice » : année, initiale et longueur du titre pour quelques extraits
-        if (run.combat && run.combat.indice > 0) {
-          run.combat.indice--;
-          const t = clip.info.titles || {};
-          const m = String(t.fr || t.english || t.romaji || '').trim();
-          if (clip.info.year && !Exp.has(run, 'partition')) hints.push(`📜 ${clip.info.year}`);
-          if (m && !Exp.has(run, 'initiale')) hints.push(`🔎 ${m[0].toUpperCase()}…`);
-          if (m) hints.push(`📏 ${m.replace(/\s+/g, '').length} lettres`);
-        }
+        // Loupe de détective, capacités d'indices utilisées entre deux extraits
+        const hints = Exp.clipHints(run, clip.info);
+        this.curClip = clip;
         this.answers = {};
         this.skipped = new Set();
         this.loaded = new Set();
-        this.jokerUsed = false;
         this.room.send('turn', { i, duration: dur, level: clip.cand.level, hints, audio: { url: clip.audio.url, start } });
         await new Promise(res => {
           const t = setTimeout(res, XR_LOAD_WAIT_MS);
@@ -441,8 +453,9 @@ class ExpRoom {
           results[p.key] = { text: a ? a.text : '', ok, ms: a ? a.ms : null };
           if (ok) { finders++; if (best == null || a.ms < best) best = a.ms; }
         }
-        const ok = finders > 0 && !this.jokerUsed;
-        const outcome = Exp.resolveTurn(run, { ok, ms: best || 0, level: clip.cand.level, type: (clip.info.theme || {}).type, joker: this.jokerUsed, genres: clip.info.genres || [], finders });
+        const ok = finders > 0;
+        this.curClip = null;
+        const outcome = Exp.resolveTurn(run, { ok, ms: best || 0, level: clip.cand.level, type: (clip.info.theme || {}).type, genres: clip.info.genres || [], season: clip.info.season || '', finders });
         this.room.send('result', { i, ok, outcome, info: clip.info, results, run });
         if (this.onSave) this.onSave(run);
         // solo : on attend « Continuer » ; en room : quelques secondes (l'hôte peut passer)

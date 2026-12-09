@@ -1,11 +1,11 @@
-// Personnages d'AnimeMusicQuiz : tenues, coloris (noms traduits), prix et stats d'Expédition.
+// Personnages d'AnimeMusicQuiz : tenues, coloris (noms traduits) et prix.
+// Stats d'Expédition : src/stats-personnages.js (calquées sur le Nexus d'AMQ).
 // Fichier généré : les images sont dans assets/personnages/<personnage>/<tenue>/<coloris>.png.
 // src/wardrobe.js le fusionne avec ses propres réglages (Hibiki Standard et Street).
 'use strict';
 module.exports = {
   "hibiki": { name: "Hibiki", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 87, "def": 2, "atk": 28, "rap": 5, "pre": 14, "forts": ["Mahou Shoujo", "Supernatural", "Adventure", "Romance"], "faibles": ["Mystery", "Drama", "Fantasy", "Horror"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "or", "name": "Or", "price": 150, "hair": "#dec369", "main": "#d4af37", "accent": "#f8f3e1", "dark": "#3f3410"},
@@ -39,7 +39,6 @@ module.exports = {
         {"id": "fortune", "name": "Fortune", "price": 250, "hair": "#8279d8", "main": "#594dcb", "accent": "#e6e4f7", "dark": "#1a173c"},
       ] },
     "street": { name: "Street", price: 300, style: "street",
-      combat: {"con": 97, "def": 4, "atk": 25, "rap": 14, "pre": 10, "forts": ["Ecchi", "Mystery", "Romance", "Horror"], "faibles": ["Thriller", "Music", "Fantasy", "Drama"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 300, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "or", "name": "Or", "price": 150, "hair": "#dec369", "main": "#d4af37", "accent": "#f8f3e1", "dark": "#3f3410"},
@@ -55,7 +54,6 @@ module.exports = {
         {"id": "argent", "name": "Argent", "price": 250, "hair": "#c9ced5", "main": "#b8bec8", "accent": "#f4f5f6", "dark": "#37393c"},
       ] },
     "street-standard": { name: "Street-Standard", price: 350, style: "street",
-      combat: {"con": 124, "def": 14, "atk": 21, "rap": 1, "pre": 4, "forts": ["Ecchi", "Fantasy", "Horror", "Drama"], "faibles": ["Comedy", "Mystery", "Romance", "Adventure"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 350, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "or", "name": "Or", "price": 150, "hair": "#dec369", "main": "#d4af37", "accent": "#f8f3e1", "dark": "#3f3410"},
@@ -71,7 +69,6 @@ module.exports = {
         {"id": "argent", "name": "Argent", "price": 250, "hair": "#c9ced5", "main": "#b8bec8", "accent": "#f4f5f6", "dark": "#37393c"},
       ] },
     "standard-street": { name: "Standard-Street", price: 400, style: "street",
-      combat: {"con": 99, "def": 2, "atk": 25, "rap": 14, "pre": 9, "forts": ["Slice of Life", "Adventure", "Mahou Shoujo", "Horror"], "faibles": ["Sports", "Action", "Psychological", "Drama"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 400, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "or", "name": "Or", "price": 150, "hair": "#dec369", "main": "#d4af37", "accent": "#f8f3e1", "dark": "#3f3410"},
@@ -87,7 +84,6 @@ module.exports = {
         {"id": "argent", "name": "Argent", "price": 250, "hair": "#c9ced5", "main": "#b8bec8", "accent": "#f4f5f6", "dark": "#37393c"},
       ] },
     "fall": { name: "Automne", price: 450, style: "standard",
-      combat: {"con": 90, "def": 2, "atk": 31, "rap": 4, "pre": 13, "forts": ["Slice of Life", "Sports", "Ecchi", "Drama"], "faibles": ["Mystery", "Psychological", "Thriller", "Supernatural"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "rouge-vert", "name": "Rouge vert", "price": 450, "hair": "#3e9a5e", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "blanc-noir", "name": "Blanc noir", "price": 150, "hair": "#24222b", "main": "#eef1f5", "accent": "#fcfcfd", "dark": "#474849"},
@@ -116,7 +112,6 @@ module.exports = {
         {"id": "songpyeon", "name": "Songpyeon", "price": 250, "hair": "#a579d8", "main": "#884dcb", "accent": "#ede4f7", "dark": "#28173c"},
       ] },
     "thief": { name: "Voleuse", price: 500, style: "standard",
-      combat: {"con": 89, "def": 2, "atk": 27, "rap": 6, "pre": 18, "forts": ["Drama", "Fantasy", "Comedy", "Music"], "faibles": ["Action", "Psychological", "Slice of Life", "Ecchi"], "ultime": {"name": "Final explosif", "icon": "💥", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 500, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -146,7 +141,6 @@ module.exports = {
         {"id": "crepuscule", "name": "Crépuscule", "price": 250, "hair": "#c0d879", "main": "#abcb4d", "accent": "#f2f7e4", "dark": "#333c17"},
       ] },
     "monster trainer": { name: "Dresseuse de monstres", price: 550, style: "standard",
-      combat: {"con": 105, "def": 7, "atk": 23, "rap": 8, "pre": 9, "forts": ["Romance", "Slice of Life", "Mahou Shoujo", "Supernatural"], "faibles": ["Thriller", "Music", "Comedy", "Psychological"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 550, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "bleu-blanc", "name": "Bleu blanc", "price": 150, "hair": "#eef1f5", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
@@ -176,7 +170,6 @@ module.exports = {
         {"id": "tenebres", "name": "Ténèbres", "price": 250, "hair": "#544e5c", "main": "#1b1426", "accent": "#dcdbde", "dark": "#08060b"},
       ] },
     "fast food employee": { name: "Employée de fast-food", price: 600, style: "standard",
-      combat: {"con": 90, "def": 2, "atk": 26, "rap": 13, "pre": 7, "forts": ["Drama", "Sports", "Mecha", "Horror"], "faibles": ["Action", "Comedy", "Slice of Life", "Thriller"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 600, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -206,7 +199,6 @@ module.exports = {
         {"id": "fait-maison", "name": "Fait maison", "price": 250, "hair": "#d879b1", "main": "#cb4d98", "accent": "#f7e4ef", "dark": "#3c172d"},
       ] },
     "winter": { name: "Hiver", price: 600, style: "standard",
-      combat: {"con": 103, "def": 9, "atk": 26, "rap": 6, "pre": 9, "forts": ["Mystery", "Mecha", "Action", "Adventure"], "faibles": ["Comedy", "Music", "Thriller", "Psychological"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 600, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -238,7 +230,6 @@ module.exports = {
   } },
   "honoka": { name: "Honoka", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 90, "def": 2, "atk": 25, "rap": 13, "pre": 7, "forts": ["Music", "Action", "Romance", "Slice of Life"], "faibles": ["Ecchi", "Comedy", "Fantasy", "Mahou Shoujo"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "jaune", "name": "Jaune", "price": 150, "hair": "#edcf6f", "main": "#e8c040", "accent": "#fbf5e2", "dark": "#453913"},
@@ -281,7 +272,6 @@ module.exports = {
         {"id": "saint-valentin", "name": "Saint valentin", "price": 250, "hair": "#97d879", "main": "#75cb4d", "accent": "#eaf7e4", "dark": "#233c17"},
       ] },
     "druid": { name: "Druide", price: 300, style: "standard",
-      combat: {"con": 125, "def": 14, "atk": 22, "rap": 4, "pre": 3, "forts": ["Adventure", "Slice of Life", "Ecchi", "Comedy"], "faibles": ["Psychological", "Sci-Fi", "Mystery", "Music"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 300, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "lavande", "name": "Lavande", "price": 150, "hair": "#bcabe1", "main": "#a690d8", "accent": "#f1eef9", "dark": "#312b40"},
@@ -311,7 +301,6 @@ module.exports = {
         {"id": "cerf", "name": "Cerf", "price": 250, "hair": "#79d8a8", "main": "#4dcb8c", "accent": "#e4f7ed", "dark": "#173c2a"},
       ] },
     "fall": { name: "Automne", price: 350, style: "standard",
-      combat: {"con": 133, "def": 13, "atk": 21, "rap": 3, "pre": 0, "forts": ["Sci-Fi", "Mecha", "Drama", "Adventure"], "faibles": ["Mahou Shoujo", "Ecchi", "Horror", "Slice of Life"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 350, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -341,7 +330,6 @@ module.exports = {
         {"id": "menthe", "name": "Menthe", "price": 250, "hair": "#abead4", "main": "#8fe3c6", "accent": "#eefaf6", "dark": "#2a443b"},
       ] },
     "spring": { name: "Printemps", price: 400, style: "standard",
-      combat: {"con": 92, "def": 0, "atk": 27, "rap": 8, "pre": 12, "forts": ["Mecha", "Mystery", "Supernatural", "Horror"], "faibles": ["Ecchi", "Sci-Fi", "Thriller", "Adventure"], "ultime": {"name": "Final explosif", "icon": "💥", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 400, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "vert-clair", "name": "Vert clair", "price": 150, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
@@ -371,7 +359,6 @@ module.exports = {
         {"id": "tsubaki", "name": "Tsubaki", "price": 250, "hair": "#79d88a", "main": "#4dcb64", "accent": "#e4f7e7", "dark": "#173c1e"},
       ] },
     "summer": { name: "Été", price: 450, style: "standard",
-      combat: {"con": 130, "def": 13, "atk": 22, "rap": 0, "pre": 3, "forts": ["Romance", "Sports", "Adventure", "Supernatural"], "faibles": ["Sci-Fi", "Comedy", "Mecha", "Mahou Shoujo"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 450, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -403,7 +390,6 @@ module.exports = {
   } },
   "komugi": { name: "Komugi", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 94, "def": 3, "atk": 29, "rap": 7, "pre": 18, "forts": ["Sci-Fi", "Mahou Shoujo", "Ecchi", "Fantasy"], "faibles": ["Sports", "Horror", "Slice of Life", "Thriller"], "ultime": {"name": "Final explosif", "icon": "💥", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "magenta", "name": "Magenta", "price": 150, "hair": "#db6bb7", "main": "#d03aa0", "accent": "#f7e1f0", "dark": "#3e1130"},
@@ -440,7 +426,6 @@ module.exports = {
         {"id": "presentatrice", "name": "Présentatrice", "price": 250, "hair": "#8c79d8", "main": "#664dcb", "accent": "#e8e4f7", "dark": "#1e173c"},
       ] },
     "tribal sorcerer": { name: "Sorcier tribal", price: 300, style: "standard",
-      combat: {"con": 128, "def": 14, "atk": 20, "rap": 0, "pre": 5, "forts": ["Drama", "Mahou Shoujo", "Psychological", "Fantasy"], "faibles": ["Mystery", "Horror", "Romance", "Thriller"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 300, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "blanc-bleu", "name": "Blanc bleu", "price": 150, "hair": "#3b7fcd", "main": "#eef1f5", "accent": "#fcfcfd", "dark": "#474849"},
@@ -469,7 +454,6 @@ module.exports = {
         {"id": "tsuki", "name": "Tsuki", "price": 250, "hair": "#b8d879", "main": "#a1cb4d", "accent": "#f0f7e4", "dark": "#303c17"},
       ] },
     "pirate": { name: "Pirate", price: 350, style: "standard",
-      combat: {"con": 95, "def": 2, "atk": 27, "rap": 7, "pre": 13, "forts": ["Slice of Life", "Romance", "Music", "Drama"], "faibles": ["Mystery", "Mecha", "Adventure", "Sports"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 350, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -499,7 +483,6 @@ module.exports = {
         {"id": "grenat", "name": "Grenat", "price": 250, "hair": "#9c5560", "main": "#7c1d2c", "accent": "#ebdddf", "dark": "#25080d"},
       ] },
     "fall": { name: "Automne", price: 400, style: "standard",
-      combat: {"con": 126, "def": 13, "atk": 21, "rap": 0, "pre": 1, "forts": ["Music", "Drama", "Ecchi", "Mahou Shoujo"], "faibles": ["Action", "Sports", "Supernatural", "Fantasy"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 400, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -529,7 +512,6 @@ module.exports = {
         {"id": "katsura", "name": "Katsura", "price": 250, "hair": "#79d8b7", "main": "#4dcb9f", "accent": "#e4f7f0", "dark": "#173c2f"},
       ] },
     "winter": { name: "Hiver", price: 450, style: "standard",
-      combat: {"con": 110, "def": 5, "atk": 24, "rap": 4, "pre": 6, "forts": ["Sci-Fi", "Slice of Life", "Comedy", "Mahou Shoujo"], "faibles": ["Mystery", "Adventure", "Horror", "Action"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 450, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "gris", "name": "Gris", "price": 150, "hair": "#a7abb2", "main": "#8a8f99", "accent": "#edeeef", "dark": "#292a2d"},
@@ -559,7 +541,6 @@ module.exports = {
         {"id": "yukitsune", "name": "Yukitsune", "price": 250, "hair": "#79d890", "main": "#4dcb6c", "accent": "#e4f7e8", "dark": "#173c20"},
       ] },
     "summer": { name: "Été", price: 500, style: "standard",
-      combat: {"con": 109, "def": 9, "atk": 26, "rap": 5, "pre": 9, "forts": ["Sports", "Thriller", "Slice of Life", "Psychological"], "faibles": ["Mahou Shoujo", "Comedy", "Drama", "Mystery"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 500, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -591,7 +572,6 @@ module.exports = {
   } },
   "miyu": { name: "Miyu", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 99, "def": 3, "atk": 23, "rap": 15, "pre": 7, "forts": ["Mecha", "Mystery", "Thriller", "Adventure"], "faibles": ["Ecchi", "Psychological", "Sports", "Fantasy"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 0, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "bleu-ciel", "name": "Bleu ciel", "price": 150, "hair": "#8fc8f0", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
@@ -638,7 +618,6 @@ module.exports = {
         {"id": "satyre", "name": "Satyre", "price": 250, "hair": "#bad879", "main": "#a3cb4d", "accent": "#f1f7e4", "dark": "#303c17"},
       ] },
     "valkyrie": { name: "Valkyrie", price: 300, style: "standard",
-      combat: {"con": 112, "def": 6, "atk": 26, "rap": 4, "pre": 6, "forts": ["Adventure", "Horror", "Drama", "Mystery"], "faibles": ["Sci-Fi", "Action", "Mahou Shoujo", "Thriller"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 300, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "or-blanc", "name": "Or blanc", "price": 150, "hair": "#eef1f5", "main": "#d4af37", "accent": "#f8f3e1", "dark": "#3f3410"},
@@ -668,7 +647,6 @@ module.exports = {
         {"id": "tourmaline", "name": "Tourmaline", "price": 250, "hair": "#d88779", "main": "#cb604d", "accent": "#f7e7e4", "dark": "#3c1c17"},
       ] },
     "ice princess": { name: "Princesse des glaces", price: 350, style: "standard",
-      combat: {"con": 90, "def": 0, "atk": 24, "rap": 13, "pre": 10, "forts": ["Mahou Shoujo", "Action", "Psychological", "Mecha"], "faibles": ["Comedy", "Horror", "Adventure", "Mystery"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 350, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -698,7 +676,6 @@ module.exports = {
         {"id": "irise", "name": "Irisé", "price": 250, "hair": "#79d881", "main": "#4dcb57", "accent": "#e4f7e5", "dark": "#173c1a"},
       ] },
     "idol": { name: "Idole", price: 400, style: "standard",
-      combat: {"con": 106, "def": 6, "atk": 23, "rap": 7, "pre": 6, "forts": ["Action", "Psychological", "Adventure", "Slice of Life"], "faibles": ["Sports", "Supernatural", "Drama", "Mahou Shoujo"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 400, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -728,7 +705,6 @@ module.exports = {
         {"id": "diable", "name": "Diable", "price": 250, "hair": "#79c8d8", "main": "#4db6cb", "accent": "#e4f4f7", "dark": "#17363c"},
       ] },
     "winter": { name: "Hiver", price: 450, style: "standard",
-      combat: {"con": 104, "def": 7, "atk": 24, "rap": 8, "pre": 9, "forts": ["Supernatural", "Mahou Shoujo", "Action", "Mystery"], "faibles": ["Fantasy", "Sports", "Psychological", "Thriller"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 450, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "violine", "name": "Violine", "price": 150, "hair": "#b384e7", "main": "#9a5ce0", "accent": "#efe6fa", "dark": "#2e1b43"},
@@ -759,7 +735,6 @@ module.exports = {
         {"id": "lapin-des-neiges", "name": "Lapin des neiges", "price": 250, "hair": "#d879a3", "main": "#cb4d85", "accent": "#f7e4ec", "dark": "#3c1727"},
       ] },
     "spring": { name: "Printemps", price: 500, style: "standard",
-      combat: {"con": 108, "def": 7, "atk": 23, "rap": 5, "pre": 8, "forts": ["Mecha", "Slice of Life", "Sports", "Drama"], "faibles": ["Action", "Adventure", "Sci-Fi", "Thriller"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 500, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -789,7 +764,6 @@ module.exports = {
         {"id": "kikko-hanabishi", "name": "Kikko hanabishi", "price": 250, "hair": "#bad879", "main": "#a3cb4d", "accent": "#f1f7e4", "dark": "#303c17"},
       ] },
     "summer": { name: "Été", price: 550, style: "standard",
-      combat: {"con": 129, "def": 15, "atk": 20, "rap": 2, "pre": 0, "forts": ["Comedy", "Psychological", "Music", "Ecchi"], "faibles": ["Sci-Fi", "Action", "Adventure", "Horror"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "blond", "name": "Blond", "price": 550, "hair": "#f0dda7", "main": "#ecd28a", "accent": "#fcf8ed", "dark": "#463f29"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -819,7 +793,6 @@ module.exports = {
         {"id": "fraise", "name": "Fraise", "price": 250, "hair": "#e96c84", "main": "#e23c5c", "accent": "#fae1e6", "dark": "#43121b"},
       ] },
     "summer games": { name: "Jeux d'été", price: 600, style: "standard",
-      combat: {"con": 84, "def": 1, "atk": 27, "rap": 5, "pre": 13, "forts": ["Sports", "Psychological", "Romance", "Mecha"], "faibles": ["Action", "Supernatural", "Mahou Shoujo", "Thriller"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "amq", "name": "AMQ", "price": 600, "hair": "#79d8c8", "main": "#4dcbb6", "accent": "#e4f7f4", "dark": "#173c36"},
         {"id": "bresil", "name": "Brésil", "price": 150, "hair": "#99d879", "main": "#77cb4d", "accent": "#eaf7e4", "dark": "#233c17"},
@@ -859,7 +832,6 @@ module.exports = {
   } },
   "shiina": { name: "Shiina", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 95, "def": 1, "atk": 24, "rap": 14, "pre": 10, "forts": ["Thriller", "Romance", "Slice of Life", "Horror"], "faibles": ["Mahou Shoujo", "Comedy", "Music", "Supernatural"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "gris", "name": "Gris", "price": 150, "hair": "#a7abb2", "main": "#8a8f99", "accent": "#edeeef", "dark": "#292a2d"},
@@ -890,7 +862,6 @@ module.exports = {
         {"id": "lapin-des-merveilles", "name": "Lapin des merveilles", "price": 250, "hair": "#aed879", "main": "#94cb4d", "accent": "#eef7e4", "dark": "#2c3c17"},
       ] },
     "fall": { name: "Automne", price: 300, style: "standard",
-      combat: {"con": 91, "def": 3, "atk": 29, "rap": 8, "pre": 15, "forts": ["Adventure", "Action", "Music", "Drama"], "faibles": ["Thriller", "Romance", "Comedy", "Horror"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "automne", "name": "Automne", "price": 300, "hair": "#cfd879", "main": "#c0cb4d", "accent": "#f5f7e4", "dark": "#393c17"},
         {"id": "glacage-rose", "name": "Glaçage rose", "price": 150, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
@@ -920,7 +891,6 @@ module.exports = {
         {"id": "cosmos", "name": "Cosmos", "price": 250, "hair": "#d879c8", "main": "#cb4db6", "accent": "#f7e4f4", "dark": "#3c1736"},
       ] },
     "cheerleader": { name: "Pom-pom girl", price: 350, style: "standard",
-      combat: {"con": 129, "def": 13, "atk": 20, "rap": 4, "pre": 5, "forts": ["Supernatural", "Comedy", "Thriller", "Mahou Shoujo"], "faibles": ["Drama", "Sci-Fi", "Fantasy", "Mystery"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 350, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "neige", "name": "Neige", "price": 150, "hair": "#f6f9fb", "main": "#f4f7fb", "accent": "#fdfdfe", "dark": "#494a4b"},
@@ -950,7 +920,6 @@ module.exports = {
         {"id": "chewing-gum", "name": "Chewing-gum", "price": 250, "hair": "#799dd8", "main": "#4d7dcb", "accent": "#e4ebf7", "dark": "#17253c"},
       ] },
     "water princess": { name: "Princesse des eaux", price: 400, style: "standard",
-      combat: {"con": 95, "def": 2, "atk": 25, "rap": 15, "pre": 6, "forts": ["Mahou Shoujo", "Sports", "Comedy", "Sci-Fi"], "faibles": ["Action", "Music", "Horror", "Slice of Life"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 400, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -965,7 +934,6 @@ module.exports = {
         {"id": "vert", "name": "Vert", "price": 150, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
       ] },
     "summer": { name: "Été", price: 450, style: "standard",
-      combat: {"con": 132, "def": 10, "atk": 22, "rap": 3, "pre": 5, "forts": ["Fantasy", "Slice of Life", "Drama", "Supernatural"], "faibles": ["Mystery", "Mecha", "Romance", "Sports"], "ultime": {"name": "Rempart", "icon": "🛡️", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 450, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -997,7 +965,6 @@ module.exports = {
   } },
   "noel": { name: "Noel", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 132, "def": 14, "atk": 21, "rap": 2, "pre": 3, "forts": ["Slice of Life", "Mystery", "Drama", "Psychological"], "faibles": ["Horror", "Thriller", "Romance", "Sci-Fi"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "saumon", "name": "Saumon", "price": 150, "hair": "#f3a795", "main": "#f08a72", "accent": "#fcede9", "dark": "#482922"},
@@ -1041,7 +1008,6 @@ module.exports = {
         {"id": "saint-valentin", "name": "Saint valentin", "price": 250, "hair": "#97d879", "main": "#75cb4d", "accent": "#eaf7e4", "dark": "#233c17"},
       ] },
     "brawler": { name: "Bagarreuse", price: 300, style: "standard",
-      combat: {"con": 109, "def": 5, "atk": 24, "rap": 6, "pre": 6, "forts": ["Slice of Life", "Thriller", "Adventure", "Mahou Shoujo"], "faibles": ["Romance", "Sports", "Comedy", "Mecha"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "blond", "name": "Blond", "price": 300, "hair": "#f0dda7", "main": "#ecd28a", "accent": "#fcf8ed", "dark": "#463f29"},
         {"id": "lilas", "name": "Lilas", "price": 150, "hair": "#c9b3e1", "main": "#b89ad8", "accent": "#f4eff9", "dark": "#372e40"},
@@ -1071,7 +1037,6 @@ module.exports = {
         {"id": "agate", "name": "Agate", "price": 250, "hair": "#d8797b", "main": "#cb4d4f", "accent": "#f7e4e4", "dark": "#3c1717"},
       ] },
     "catgirl": { name: "Fille-chat", price: 350, style: "standard",
-      combat: {"con": 130, "def": 11, "atk": 22, "rap": 2, "pre": 3, "forts": ["Fantasy", "Sci-Fi", "Horror", "Psychological"], "faibles": ["Romance", "Drama", "Mystery", "Slice of Life"], "ultime": {"name": "Rempart", "icon": "🛡️", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 350, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -1101,7 +1066,6 @@ module.exports = {
         {"id": "calico", "name": "Calico", "price": 250, "hair": "#9379d8", "main": "#704dcb", "accent": "#e9e4f7", "dark": "#21173c"},
       ] },
     "fall": { name: "Automne", price: 400, style: "standard",
-      combat: {"con": 106, "def": 9, "atk": 25, "rap": 4, "pre": 5, "forts": ["Music", "Ecchi", "Supernatural", "Drama"], "faibles": ["Action", "Mahou Shoujo", "Sci-Fi", "Slice of Life"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 400, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -1131,7 +1095,6 @@ module.exports = {
         {"id": "chai-latte", "name": "Chai latte", "price": 250, "hair": "#bbd879", "main": "#a5cb4d", "accent": "#f1f7e4", "dark": "#313c17"},
       ] },
     "spring": { name: "Printemps", price: 450, style: "standard",
-      combat: {"con": 134, "def": 13, "atk": 20, "rap": 0, "pre": 2, "forts": ["Thriller", "Mahou Shoujo", "Romance", "Sci-Fi"], "faibles": ["Fantasy", "Psychological", "Comedy", "Mystery"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "bleu-canard", "name": "Bleu canard", "price": 450, "hair": "#5fb3b3", "main": "#2a9a9a", "accent": "#dfefef", "dark": "#0c2e2e"},
         {"id": "vert-clair", "name": "Vert clair", "price": 150, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
@@ -1161,7 +1124,6 @@ module.exports = {
         {"id": "samourai", "name": "Samourai", "price": 250, "hair": "#d879b3", "main": "#cb4d9a", "accent": "#f7e4ef", "dark": "#3c172e"},
       ] },
     "summer": { name: "Été", price: 500, style: "standard",
-      combat: {"con": 99, "def": 2, "atk": 25, "rap": 17, "pre": 7, "forts": ["Fantasy", "Mecha", "Action", "Romance"], "faibles": ["Thriller", "Supernatural", "Adventure", "Sports"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "blond", "name": "Blond", "price": 500, "hair": "#f0dda7", "main": "#ecd28a", "accent": "#fcf8ed", "dark": "#463f29"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1193,7 +1155,6 @@ module.exports = {
   } },
   "kyouko": { name: "Kyouko", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 96, "def": 5, "atk": 26, "rap": 18, "pre": 6, "forts": ["Adventure", "Drama", "Romance", "Horror"], "faibles": ["Mystery", "Sci-Fi", "Comedy", "Thriller"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "aqua", "name": "Aqua", "price": 0, "hair": "#a579d8", "main": "#884dcb", "accent": "#ede4f7", "dark": "#28173c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1226,7 +1187,6 @@ module.exports = {
         {"id": "scintillement", "name": "Scintillement", "price": 250, "hair": "#d879a3", "main": "#cb4d85", "accent": "#f7e4ec", "dark": "#3c1727"},
       ] },
     "knight": { name: "Chevalier", price: 300, style: "standard",
-      combat: {"con": 108, "def": 6, "atk": 24, "rap": 6, "pre": 8, "forts": ["Horror", "Music", "Sports", "Romance"], "faibles": ["Mahou Shoujo", "Ecchi", "Fantasy", "Adventure"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "aqua", "name": "Aqua", "price": 300, "hair": "#a579d8", "main": "#884dcb", "accent": "#ede4f7", "dark": "#28173c"},
         {"id": "rose-rouge", "name": "Rose rouge", "price": 150, "hair": "#d8434f", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
@@ -1255,7 +1215,6 @@ module.exports = {
         {"id": "chevalier-sacre", "name": "Chevalier sacré", "price": 250, "hair": "#d679d8", "main": "#c94dcb", "accent": "#f6e4f7", "dark": "#3c173c"},
       ] },
     "bodyguard": { name: "Garde du corps", price: 350, style: "standard",
-      combat: {"con": 97, "def": 5, "atk": 24, "rap": 16, "pre": 9, "forts": ["Thriller", "Slice of Life", "Comedy", "Sci-Fi"], "faibles": ["Psychological", "Horror", "Ecchi", "Music"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 350, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -1285,7 +1244,6 @@ module.exports = {
         {"id": "corbeau", "name": "Corbeau", "price": 250, "hair": "#b779d8", "main": "#9f4dcb", "accent": "#f0e4f7", "dark": "#2f173c"},
       ] },
     "fall": { name: "Automne", price: 400, style: "standard",
-      combat: {"con": 126, "def": 14, "atk": 22, "rap": 4, "pre": 3, "forts": ["Mystery", "Horror", "Slice of Life", "Fantasy"], "faibles": ["Sports", "Drama", "Ecchi", "Thriller"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 400, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1315,7 +1273,6 @@ module.exports = {
         {"id": "usagi", "name": "Usagi", "price": 250, "hair": "#aa79d8", "main": "#8e4dcb", "accent": "#eee4f7", "dark": "#2a173c"},
       ] },
     "spring": { name: "Printemps", price: 450, style: "standard",
-      combat: {"con": 122, "def": 13, "atk": 20, "rap": 0, "pre": 1, "forts": ["Mahou Shoujo", "Adventure", "Music", "Mystery"], "faibles": ["Psychological", "Supernatural", "Drama", "Mecha"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "aqua", "name": "Aqua", "price": 450, "hair": "#a579d8", "main": "#884dcb", "accent": "#ede4f7", "dark": "#28173c"},
         {"id": "peche", "name": "Pêche", "price": 150, "hair": "#f8c5a7", "main": "#f6b38a", "accent": "#fdf3ed", "dark": "#493529"},
@@ -1345,7 +1302,6 @@ module.exports = {
         {"id": "bouton-de-rose", "name": "Bouton de rose", "price": 250, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
       ] },
     "winter": { name: "Hiver", price: 500, style: "standard",
-      combat: {"con": 93, "def": 4, "atk": 24, "rap": 18, "pre": 10, "forts": ["Mystery", "Psychological", "Music", "Sports"], "faibles": ["Action", "Romance", "Fantasy", "Mahou Shoujo"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 500, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1377,7 +1333,6 @@ module.exports = {
   } },
   "hikari": { name: "Hikari", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 90, "def": 1, "atk": 26, "rap": 16, "pre": 10, "forts": ["Mystery", "Sci-Fi", "Supernatural", "Music"], "faibles": ["Mecha", "Drama", "Mahou Shoujo", "Horror"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 0, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1419,7 +1374,6 @@ module.exports = {
         {"id": "cheval", "name": "Cheval", "price": 250, "hair": "#d8b779", "main": "#cb9f4d", "accent": "#f7f0e4", "dark": "#3c2f17"},
       ] },
     "scholar": { name: "Érudit", price: 300, style: "standard",
-      combat: {"con": 136, "def": 10, "atk": 20, "rap": 3, "pre": 0, "forts": ["Adventure", "Sci-Fi", "Mystery", "Action"], "faibles": ["Psychological", "Slice of Life", "Mahou Shoujo", "Music"], "ultime": {"name": "Rempart", "icon": "🛡️", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 300, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1449,7 +1403,6 @@ module.exports = {
         {"id": "resplendor", "name": "Resplendor", "price": 250, "hair": "#d879b3", "main": "#cb4d9a", "accent": "#f7e4ef", "dark": "#3c172e"},
       ] },
     "fireman": { name: "Pompier", price: 350, style: "standard",
-      combat: {"con": 110, "def": 5, "atk": 25, "rap": 6, "pre": 7, "forts": ["Mystery", "Supernatural", "Romance", "Thriller"], "faibles": ["Action", "Music", "Ecchi", "Fantasy"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "marron", "name": "Marron", "price": 350, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -1479,7 +1432,6 @@ module.exports = {
         {"id": "aqueux", "name": "Aqueux", "price": 250, "hair": "#79d879", "main": "#4dcb4d", "accent": "#e4f7e4", "dark": "#173c17"},
       ] },
     "summer": { name: "Été", price: 400, style: "standard",
-      combat: {"con": 112, "def": 5, "atk": 25, "rap": 7, "pre": 6, "forts": ["Drama", "Fantasy", "Mystery", "Romance"], "faibles": ["Slice of Life", "Mahou Shoujo", "Adventure", "Horror"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 400, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1509,7 +1461,6 @@ module.exports = {
         {"id": "nageuse", "name": "Nageuse", "price": 250, "hair": "#d8cb79", "main": "#cbba4d", "accent": "#f7f4e4", "dark": "#3c3717"},
       ] },
     "winter": { name: "Hiver", price: 450, style: "standard",
-      combat: {"con": 85, "def": 3, "atk": 28, "rap": 5, "pre": 17, "forts": ["Mecha", "Sports", "Psychological", "Drama"], "faibles": ["Horror", "Slice of Life", "Supernatural", "Action"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 450, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1541,7 +1492,6 @@ module.exports = {
   } },
   "kuriko": { name: "Kuriko", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 89, "def": 3, "atk": 23, "rap": 18, "pre": 6, "forts": ["Slice of Life", "Music", "Mecha", "Psychological"], "faibles": ["Sci-Fi", "Ecchi", "Supernatural", "Mystery"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "gris", "name": "Gris", "price": 0, "hair": "#a7abb2", "main": "#8a8f99", "accent": "#edeeef", "dark": "#292a2d"},
         {"id": "jaune", "name": "Jaune", "price": 150, "hair": "#edcf6f", "main": "#e8c040", "accent": "#fbf5e2", "dark": "#453913"},
@@ -1576,7 +1526,6 @@ module.exports = {
         {"id": "combinaison-lunaire", "name": "Combinaison lunaire", "price": 250, "hair": "#d8d879", "main": "#cbcb4d", "accent": "#f7f7e4", "dark": "#3c3c17"},
       ] },
     "sorceress": { name: "Sorcière", price: 300, style: "standard",
-      combat: {"con": 123, "def": 12, "atk": 21, "rap": 0, "pre": 0, "forts": ["Mystery", "Ecchi", "Mahou Shoujo", "Action"], "faibles": ["Supernatural", "Sports", "Fantasy", "Drama"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 300, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -1605,7 +1554,6 @@ module.exports = {
         {"id": "splendeur", "name": "Splendeur", "price": 250, "hair": "#79d8c8", "main": "#4dcbb6", "accent": "#e4f7f4", "dark": "#173c36"},
       ] },
     "fall": { name: "Automne", price: 350, style: "standard",
-      combat: {"con": 89, "def": 3, "atk": 30, "rap": 6, "pre": 13, "forts": ["Sports", "Slice of Life", "Drama", "Romance"], "faibles": ["Horror", "Mecha", "Thriller", "Adventure"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "automne", "name": "Automne", "price": 350, "hair": "#cfd879", "main": "#c0cb4d", "accent": "#f5f7e4", "dark": "#393c17"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1635,7 +1583,6 @@ module.exports = {
         {"id": "ignis", "name": "Ignis", "price": 250, "hair": "#7997d8", "main": "#4d75cb", "accent": "#e4eaf7", "dark": "#17233c"},
       ] },
     "summer": { name: "Été", price: 400, style: "standard",
-      combat: {"con": 90, "def": 1, "atk": 25, "rap": 13, "pre": 10, "forts": ["Sports", "Supernatural", "Music", "Ecchi"], "faibles": ["Romance", "Comedy", "Drama", "Sci-Fi"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "argent", "name": "Argent", "price": 400, "hair": "#c9ced5", "main": "#b8bec8", "accent": "#f4f5f6", "dark": "#37393c"},
         {"id": "umi", "name": "Umi", "price": 150, "hair": "#79c9d8", "main": "#4db8cb", "accent": "#e4f4f7", "dark": "#17373c"},
@@ -1664,7 +1611,6 @@ module.exports = {
         {"id": "paon", "name": "Paon", "price": 250, "hair": "#8f79d8", "main": "#6a4dcb", "accent": "#e8e4f7", "dark": "#1f173c"},
       ] },
     "winter": { name: "Hiver", price: 450, style: "standard",
-      combat: {"con": 103, "def": 8, "atk": 25, "rap": 5, "pre": 8, "forts": ["Mecha", "Sports", "Comedy", "Sci-Fi"], "faibles": ["Adventure", "Drama", "Romance", "Fantasy"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 450, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "cyan", "name": "Cyan", "price": 150, "hair": "#59d5e7", "main": "#22c8e0", "accent": "#ddf6fa", "dark": "#0a3c43"},
@@ -1693,7 +1639,6 @@ module.exports = {
         {"id": "soleil-dore", "name": "Soleil doré", "price": 250, "hair": "#f7c962", "main": "#f5b82e", "accent": "#fdf4df", "dark": "#49370d"},
       ] },
     "spring": { name: "Printemps", price: 500, style: "standard",
-      combat: {"con": 88, "def": 5, "atk": 25, "rap": 13, "pre": 7, "forts": ["Ecchi", "Mecha", "Fantasy", "Supernatural"], "faibles": ["Drama", "Slice of Life", "Sports", "Mystery"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "gris", "name": "Gris", "price": 500, "hair": "#a7abb2", "main": "#8a8f99", "accent": "#edeeef", "dark": "#292a2d"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1723,7 +1668,6 @@ module.exports = {
         {"id": "ume", "name": "Ume", "price": 250, "hair": "#d8797c", "main": "#cb4d51", "accent": "#f7e4e4", "dark": "#3c1718"},
       ] },
     "summer games": { name: "Jeux d'été", price: 550, style: "standard",
-      combat: {"con": 94, "def": 2, "atk": 28, "rap": 3, "pre": 14, "forts": ["Mecha", "Mystery", "Sci-Fi", "Music"], "faibles": ["Mahou Shoujo", "Supernatural", "Adventure", "Comedy"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "amq", "name": "AMQ", "price": 550, "hair": "#79d8c8", "main": "#4dcbb6", "accent": "#e4f7f4", "dark": "#173c36"},
         {"id": "pays-bas", "name": "Pays-Bas", "price": 150, "hair": "#b579d8", "main": "#9d4dcb", "accent": "#f0e4f7", "dark": "#2f173c"},
@@ -1755,7 +1699,6 @@ module.exports = {
   } },
   "ritsu": { name: "Ritsu", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 102, "def": 6, "atk": 23, "rap": 4, "pre": 5, "forts": ["Fantasy", "Drama", "Mecha", "Adventure"], "faibles": ["Sci-Fi", "Thriller", "Horror", "Music"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "orange", "name": "Orange", "price": 0, "hair": "#e79c60", "main": "#e07b2c", "accent": "#faebdf", "dark": "#43240d"},
         {"id": "peche", "name": "Pêche", "price": 150, "hair": "#f8c5a7", "main": "#f6b38a", "accent": "#fdf3ed", "dark": "#493529"},
@@ -1793,7 +1736,6 @@ module.exports = {
         {"id": "oni", "name": "Oni", "price": 250, "hair": "#bbd879", "main": "#a5cb4d", "accent": "#f1f7e4", "dark": "#313c17"},
       ] },
     "bard": { name: "Barde", price: 300, style: "standard",
-      combat: {"con": 133, "def": 11, "atk": 22, "rap": 1, "pre": 4, "forts": ["Comedy", "Slice of Life", "Ecchi", "Romance"], "faibles": ["Adventure", "Sci-Fi", "Music", "Drama"], "ultime": {"name": "Rempart", "icon": "🛡️", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "orange", "name": "Orange", "price": 300, "hair": "#e79c60", "main": "#e07b2c", "accent": "#faebdf", "dark": "#43240d"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1823,7 +1765,6 @@ module.exports = {
         {"id": "prisme", "name": "Prisme", "price": 250, "hair": "#79d8a0", "main": "#4dcb81", "accent": "#e4f7ec", "dark": "#173c26"},
       ] },
     "park ranger": { name: "Garde forestier", price: 350, style: "standard",
-      combat: {"con": 129, "def": 15, "atk": 21, "rap": 4, "pre": 5, "forts": ["Romance", "Slice of Life", "Ecchi", "Adventure"], "faibles": ["Mahou Shoujo", "Supernatural", "Fantasy", "Action"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "vert", "name": "Vert", "price": 350, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -1853,7 +1794,6 @@ module.exports = {
         {"id": "conifere", "name": "Conifère", "price": 250, "hair": "#d8797b", "main": "#cb4d4f", "accent": "#f7e4e4", "dark": "#3c1717"},
       ] },
     "kitsune": { name: "Kitsune", price: 400, style: "standard",
-      combat: {"con": 112, "def": 7, "atk": 24, "rap": 4, "pre": 6, "forts": ["Romance", "Thriller", "Fantasy", "Sports"], "faibles": ["Mecha", "Sci-Fi", "Ecchi", "Comedy"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 400, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -1883,7 +1823,6 @@ module.exports = {
         {"id": "kidcore", "name": "Kidcore", "price": 250, "hair": "#9779d8", "main": "#754dcb", "accent": "#eae4f7", "dark": "#23173c"},
       ] },
     "queen": { name: "Reine", price: 450, style: "standard",
-      combat: {"con": 91, "def": 1, "atk": 24, "rap": 15, "pre": 10, "forts": ["Mahou Shoujo", "Mecha", "Supernatural", "Psychological"], "faibles": ["Mystery", "Action", "Slice of Life", "Drama"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "orange", "name": "Orange", "price": 450, "hair": "#e79c60", "main": "#e07b2c", "accent": "#faebdf", "dark": "#43240d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -1913,7 +1852,6 @@ module.exports = {
         {"id": "soleil", "name": "Soleil", "price": 250, "hair": "#f7c962", "main": "#f5b82e", "accent": "#fdf4df", "dark": "#49370d"},
       ] },
     "winter": { name: "Hiver", price: 500, style: "standard",
-      combat: {"con": 91, "def": 2, "atk": 24, "rap": 13, "pre": 10, "forts": ["Adventure", "Psychological", "Drama", "Thriller"], "faibles": ["Mystery", "Slice of Life", "Sci-Fi", "Mahou Shoujo"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "orange", "name": "Orange", "price": 500, "hair": "#e79c60", "main": "#e07b2c", "accent": "#faebdf", "dark": "#43240d"},
         {"id": "peche", "name": "Pêche", "price": 150, "hair": "#f8c5a7", "main": "#f6b38a", "accent": "#fdf3ed", "dark": "#493529"},
@@ -1943,7 +1881,6 @@ module.exports = {
         {"id": "lait-perle", "name": "Lait perle", "price": 250, "hair": "#f0f0f5", "main": "#ecebf2", "accent": "#fcfcfd", "dark": "#464648"},
       ] },
     "spring": { name: "Printemps", price: 550, style: "standard",
-      combat: {"con": 96, "def": 2, "atk": 30, "rap": 8, "pre": 13, "forts": ["Sci-Fi", "Horror", "Thriller", "Adventure"], "faibles": ["Mahou Shoujo", "Psychological", "Ecchi", "Fantasy"], "ultime": {"name": "Final explosif", "icon": "💥", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 550, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -1973,7 +1910,6 @@ module.exports = {
         {"id": "yoyo", "name": "Yoyo", "price": 250, "hair": "#79d887", "main": "#4dcb60", "accent": "#e4f7e7", "dark": "#173c1c"},
       ] },
     "summer games": { name: "Jeux d'été", price: 600, style: "standard",
-      combat: {"con": 104, "def": 6, "atk": 24, "rap": 8, "pre": 6, "forts": ["Psychological", "Drama", "Slice of Life", "Romance"], "faibles": ["Supernatural", "Mahou Shoujo", "Adventure", "Music"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "amq", "name": "AMQ", "price": 600, "hair": "#79d8c8", "main": "#4dcbb6", "accent": "#e4f7f4", "dark": "#173c36"},
         {"id": "etats-unis", "name": "États-Unis", "price": 150, "hair": "#79d899", "main": "#4dcb77", "accent": "#e4f7ea", "dark": "#173c23"},
@@ -2018,7 +1954,6 @@ module.exports = {
   } },
   "mizuki": { name: "Mizuki", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 91, "def": 1, "atk": 30, "rap": 7, "pre": 14, "forts": ["Horror", "Action", "Sports", "Ecchi"], "faibles": ["Fantasy", "Psychological", "Adventure", "Comedy"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2050,7 +1985,6 @@ module.exports = {
         {"id": "poinsettia", "name": "Poinsettia", "price": 250, "hair": "#79bad8", "main": "#4da3cb", "accent": "#e4f1f7", "dark": "#17303c"},
       ] },
     "high priest": { name: "Grand prêtre", price: 300, style: "standard",
-      combat: {"con": 84, "def": 3, "atk": 30, "rap": 4, "pre": 15, "forts": ["Sports", "Music", "Fantasy", "Mahou Shoujo"], "faibles": ["Comedy", "Mystery", "Action", "Adventure"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 300, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2080,7 +2014,6 @@ module.exports = {
         {"id": "aoi", "name": "Aoi", "price": 250, "hair": "#d87992", "main": "#cb4d6e", "accent": "#f7e4e9", "dark": "#3c1721"},
       ] },
     "fall": { name: "Automne", price: 350, style: "standard",
-      combat: {"con": 87, "def": 2, "atk": 28, "rap": 7, "pre": 14, "forts": ["Sci-Fi", "Mecha", "Thriller", "Comedy"], "faibles": ["Romance", "Ecchi", "Sports", "Supernatural"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "bleu-canard", "name": "Bleu canard", "price": 350, "hair": "#5fb3b3", "main": "#2a9a9a", "accent": "#dfefef", "dark": "#0c2e2e"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2110,7 +2043,6 @@ module.exports = {
         {"id": "encens", "name": "Encens", "price": 250, "hair": "#8a79d8", "main": "#644dcb", "accent": "#e7e4f7", "dark": "#1e173c"},
       ] },
     "summer": { name: "Été", price: 400, style: "standard",
-      combat: {"con": 126, "def": 13, "atk": 19, "rap": 0, "pre": 1, "forts": ["Horror", "Music", "Drama", "Fantasy"], "faibles": ["Slice of Life", "Ecchi", "Thriller", "Supernatural"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "bleu-canard", "name": "Bleu canard", "price": 400, "hair": "#5fb3b3", "main": "#2a9a9a", "accent": "#dfefef", "dark": "#0c2e2e"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2142,7 +2074,6 @@ module.exports = {
   } },
   "marine": { name: "Marine", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 112, "def": 6, "atk": 24, "rap": 5, "pre": 7, "forts": ["Romance", "Horror", "Mahou Shoujo", "Action"], "faibles": ["Slice of Life", "Ecchi", "Mecha", "Mystery"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 0, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2174,7 +2105,6 @@ module.exports = {
         {"id": "momie", "name": "Momie", "price": 250, "hair": "#d8ad79", "main": "#cb924d", "accent": "#f7eee4", "dark": "#3c2b17"},
       ] },
     "buccaneer": { name: "Boucanière", price: 300, style: "standard",
-      combat: {"con": 131, "def": 13, "atk": 22, "rap": 2, "pre": 3, "forts": ["Action", "Slice of Life", "Romance", "Mahou Shoujo"], "faibles": ["Ecchi", "Horror", "Sports", "Thriller"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "bleu-roi", "name": "Bleu roi", "price": 300, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2204,7 +2134,6 @@ module.exports = {
         {"id": "tempete", "name": "Tempête", "price": 250, "hair": "#79d896", "main": "#4dcb73", "accent": "#e4f7ea", "dark": "#173c22"},
       ] },
     "winter": { name: "Hiver", price: 350, style: "standard",
-      combat: {"con": 96, "def": 0, "atk": 25, "rap": 13, "pre": 10, "forts": ["Action", "Fantasy", "Music", "Drama"], "faibles": ["Mahou Shoujo", "Ecchi", "Slice of Life", "Romance"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 350, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2234,7 +2163,6 @@ module.exports = {
         {"id": "toundra", "name": "Toundra", "price": 250, "hair": "#d8c079", "main": "#cbab4d", "accent": "#f7f2e4", "dark": "#3c3317"},
       ] },
     "spring": { name: "Printemps", price: 400, style: "standard",
-      combat: {"con": 100, "def": 9, "atk": 23, "rap": 5, "pre": 7, "forts": ["Mecha", "Sci-Fi", "Slice of Life", "Comedy"], "faibles": ["Mystery", "Drama", "Ecchi", "Music"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 400, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2266,7 +2194,6 @@ module.exports = {
   } },
   "akira": { name: "Akira", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 102, "def": 7, "atk": 26, "rap": 6, "pre": 5, "forts": ["Adventure", "Fantasy", "Mecha", "Sci-Fi"], "faibles": ["Horror", "Drama", "Ecchi", "Thriller"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "argent", "name": "Argent", "price": 0, "hair": "#c9ced5", "main": "#b8bec8", "accent": "#f4f5f6", "dark": "#37393c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2297,7 +2224,6 @@ module.exports = {
         {"id": "drosselmeyer", "name": "Drosselmeyer", "price": 250, "hair": "#7e79d8", "main": "#534dcb", "accent": "#e5e4f7", "dark": "#18173c"},
       ] },
     "fall": { name: "Automne", price: 300, style: "standard",
-      combat: {"con": 112, "def": 8, "atk": 23, "rap": 7, "pre": 5, "forts": ["Drama", "Mecha", "Thriller", "Action"], "faibles": ["Sci-Fi", "Adventure", "Music", "Horror"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 300, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2327,7 +2253,6 @@ module.exports = {
         {"id": "floral", "name": "Floral", "price": 250, "hair": "#d8d679", "main": "#cbc94d", "accent": "#f7f6e4", "dark": "#3c3c17"},
       ] },
     "samurai": { name: "Samouraï", price: 350, style: "standard",
-      combat: {"con": 87, "def": 0, "atk": 29, "rap": 5, "pre": 18, "forts": ["Sports", "Psychological", "Music", "Mecha"], "faibles": ["Mystery", "Horror", "Thriller", "Fantasy"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 350, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2359,7 +2284,6 @@ module.exports = {
   } },
   "rinko": { name: "Rinko", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 111, "def": 5, "atk": 25, "rap": 6, "pre": 7, "forts": ["Music", "Sports", "Sci-Fi", "Thriller"], "faibles": ["Drama", "Ecchi", "Mecha", "Mahou Shoujo"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 0, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2389,7 +2313,6 @@ module.exports = {
         {"id": "sanctus", "name": "Sanctus", "price": 250, "hair": "#d8c879", "main": "#cbb64d", "accent": "#f7f4e4", "dark": "#3c3617"},
       ] },
     "spring": { name: "Printemps", price: 300, style: "standard",
-      combat: {"con": 135, "def": 12, "atk": 20, "rap": 4, "pre": 2, "forts": ["Adventure", "Psychological", "Sci-Fi", "Sports"], "faibles": ["Comedy", "Horror", "Ecchi", "Fantasy"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "sakura", "name": "Sakura", "price": 300, "hair": "#79a7d8", "main": "#4d8acb", "accent": "#e4edf7", "dark": "#17293c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2421,7 +2344,6 @@ module.exports = {
   } },
   "alisa": { name: "Alisa", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 92, "def": 0, "atk": 30, "rap": 3, "pre": 13, "forts": ["Mecha", "Psychological", "Sports", "Slice of Life"], "faibles": ["Comedy", "Music", "Supernatural", "Adventure"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "blond", "name": "Blond", "price": 0, "hair": "#f0dda7", "main": "#ecd28a", "accent": "#fcf8ed", "dark": "#463f29"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2451,7 +2373,6 @@ module.exports = {
         {"id": "aurore", "name": "Aurore", "price": 250, "hair": "#79d8cf", "main": "#4dcbc0", "accent": "#e4f7f5", "dark": "#173c39"},
       ] },
     "spring": { name: "Printemps", price: 300, style: "standard",
-      combat: {"con": 104, "def": 9, "atk": 23, "rap": 5, "pre": 7, "forts": ["Slice of Life", "Mystery", "Mecha", "Drama"], "faibles": ["Supernatural", "Horror", "Adventure", "Action"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "blond", "name": "Blond", "price": 300, "hair": "#f0dda7", "main": "#ecd28a", "accent": "#fcf8ed", "dark": "#463f29"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2483,7 +2404,6 @@ module.exports = {
   } },
   "chika": { name: "Chika", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 95, "def": 0, "atk": 26, "rap": 13, "pre": 8, "forts": ["Mystery", "Thriller", "Action", "Fantasy"], "faibles": ["Comedy", "Sci-Fi", "Ecchi", "Romance"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "marron", "name": "Marron", "price": 0, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
         {"id": "jaune", "name": "Jaune", "price": 150, "hair": "#edcf6f", "main": "#e8c040", "accent": "#fbf5e2", "dark": "#453913"},
@@ -2513,7 +2433,6 @@ module.exports = {
         {"id": "laboratoire", "name": "Laboratoire", "price": 250, "hair": "#d8a079", "main": "#cb814d", "accent": "#f7ece4", "dark": "#3c2617"},
       ] },
     "summer": { name: "Été", price: 300, style: "standard",
-      combat: {"con": 109, "def": 8, "atk": 26, "rap": 4, "pre": 9, "forts": ["Action", "Mecha", "Mahou Shoujo", "Slice of Life"], "faibles": ["Sports", "Ecchi", "Adventure", "Drama"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 300, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2545,7 +2464,6 @@ module.exports = {
   } },
   "yumemi": { name: "Yumemi", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 112, "def": 8, "atk": 23, "rap": 5, "pre": 7, "forts": ["Mahou Shoujo", "Thriller", "Action", "Supernatural"], "faibles": ["Romance", "Drama", "Comedy", "Mystery"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "creme", "name": "Crème", "price": 0, "hair": "#f3ead2", "main": "#efe3c4", "accent": "#fcfaf6", "dark": "#47443a"},
         {"id": "jaune", "name": "Jaune", "price": 150, "hair": "#edcf6f", "main": "#e8c040", "accent": "#fbf5e2", "dark": "#453913"},
@@ -2577,7 +2495,6 @@ module.exports = {
         {"id": "noel-blanc", "name": "Noël blanc", "price": 250, "hair": "#f2f4f7", "main": "#eef1f5", "accent": "#fcfcfd", "dark": "#474849"},
       ] },
     "winter": { name: "Hiver", price: 300, style: "standard",
-      combat: {"con": 85, "def": 0, "atk": 27, "rap": 5, "pre": 16, "forts": ["Fantasy", "Ecchi", "Mecha", "Action"], "faibles": ["Thriller", "Mystery", "Sci-Fi", "Slice of Life"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "creme", "name": "Crème", "price": 300, "hair": "#f3ead2", "main": "#efe3c4", "accent": "#fcfaf6", "dark": "#47443a"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2609,7 +2526,6 @@ module.exports = {
   } },
   "katsu": { name: "Katsu", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 107, "def": 5, "atk": 23, "rap": 8, "pre": 9, "forts": ["Adventure", "Sci-Fi", "Comedy", "Mecha"], "faibles": ["Sports", "Drama", "Horror", "Mystery"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "chataigne", "name": "Châtaigne", "price": 0, "hair": "#c179d8", "main": "#ad4dcb", "accent": "#f2e4f7", "dark": "#33173c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2639,7 +2555,6 @@ module.exports = {
         {"id": "voltzbat", "name": "Voltzbat", "price": 250, "hair": "#79b7d8", "main": "#4d9fcb", "accent": "#e4f0f7", "dark": "#172f3c"},
       ] },
     "cat cafe": { name: "Café à chats", price: 300, style: "standard",
-      combat: {"con": 96, "def": 0, "atk": 27, "rap": 6, "pre": 14, "forts": ["Mecha", "Drama", "Slice of Life", "Fantasy"], "faibles": ["Action", "Supernatural", "Mahou Shoujo", "Adventure"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 300, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2671,7 +2586,6 @@ module.exports = {
   } },
   "yukari": { name: "Yukari", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 93, "def": 3, "atk": 24, "rap": 18, "pre": 10, "forts": ["Psychological", "Mecha", "Romance", "Adventure"], "faibles": ["Sports", "Drama", "Mahou Shoujo", "Comedy"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "violet", "name": "Violet", "price": 0, "hair": "#936fc3", "main": "#6f3fb0", "accent": "#e9e2f3", "dark": "#211234"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2701,7 +2615,6 @@ module.exports = {
         {"id": "calico", "name": "Calico", "price": 250, "hair": "#9379d8", "main": "#704dcb", "accent": "#e9e4f7", "dark": "#21173c"},
       ] },
     "fall": { name: "Automne", price: 300, style: "standard",
-      combat: {"con": 111, "def": 8, "atk": 25, "rap": 6, "pre": 7, "forts": ["Action", "Mahou Shoujo", "Psychological", "Slice of Life"], "faibles": ["Sci-Fi", "Adventure", "Thriller", "Supernatural"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "lilas", "name": "Lilas", "price": 300, "hair": "#c9b3e1", "main": "#b89ad8", "accent": "#f4eff9", "dark": "#372e40"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2733,7 +2646,6 @@ module.exports = {
   } },
   "riku": { name: "Riku", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 132, "def": 12, "atk": 22, "rap": 4, "pre": 3, "forts": ["Ecchi", "Drama", "Action", "Mystery"], "faibles": ["Music", "Adventure", "Horror", "Sports"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 0, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "lilas", "name": "Lilas", "price": 150, "hair": "#c9b3e1", "main": "#b89ad8", "accent": "#f4eff9", "dark": "#372e40"},
@@ -2765,7 +2677,6 @@ module.exports = {
         {"id": "ombre", "name": "Ombre", "price": 250, "hair": "#cbd879", "main": "#bacb4d", "accent": "#f4f7e4", "dark": "#373c17"},
       ] },
     "winter": { name: "Hiver", price: 300, style: "standard",
-      combat: {"con": 96, "def": 0, "atk": 25, "rap": 18, "pre": 7, "forts": ["Music", "Ecchi", "Romance", "Fantasy"], "faibles": ["Sports", "Adventure", "Supernatural", "Mystery"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "jaune", "name": "Jaune", "price": 300, "hair": "#edcf6f", "main": "#e8c040", "accent": "#fbf5e2", "dark": "#453913"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2797,7 +2708,6 @@ module.exports = {
   } },
   "yuki": { name: "Yuki", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 93, "def": 1, "atk": 24, "rap": 16, "pre": 7, "forts": ["Mecha", "Sports", "Adventure", "Horror"], "faibles": ["Ecchi", "Romance", "Slice of Life", "Thriller"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2829,7 +2739,6 @@ module.exports = {
   } },
   "fuwagi": { name: "Fuwagi", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 104, "def": 8, "atk": 25, "rap": 5, "pre": 6, "forts": ["Slice of Life", "Sci-Fi", "Action", "Mystery"], "faibles": ["Sports", "Mecha", "Mahou Shoujo", "Supernatural"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "vert", "name": "Vert", "price": 0, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2863,7 +2772,6 @@ module.exports = {
         {"id": "sorciere", "name": "Sorciere", "price": 250, "hair": "#a2d879", "main": "#83cb4d", "accent": "#ecf7e4", "dark": "#273c17"},
       ] },
     "traveling merchant": { name: "Marchand ambulant", price: 300, style: "standard",
-      combat: {"con": 112, "def": 8, "atk": 25, "rap": 4, "pre": 9, "forts": ["Sports", "Music", "Romance", "Mystery"], "faibles": ["Psychological", "Fantasy", "Drama", "Slice of Life"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "vert", "name": "Vert", "price": 300, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2893,7 +2801,6 @@ module.exports = {
         {"id": "lunaire", "name": "Lunaire", "price": 250, "hair": "#d879c8", "main": "#cb4db6", "accent": "#f7e4f4", "dark": "#3c1736"},
       ] },
     "spring": { name: "Printemps", price: 350, style: "standard",
-      combat: {"con": 90, "def": 1, "atk": 30, "rap": 7, "pre": 12, "forts": ["Ecchi", "Supernatural", "Adventure", "Fantasy"], "faibles": ["Psychological", "Action", "Mecha", "Sci-Fi"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "blanc", "name": "Blanc", "price": 350, "hair": "#f2f4f7", "main": "#eef1f5", "accent": "#fcfcfd", "dark": "#474849"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -2925,7 +2832,6 @@ module.exports = {
   } },
   "yuuna": { name: "Yuuna", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 92, "def": 2, "atk": 25, "rap": 14, "pre": 7, "forts": ["Fantasy", "Sports", "Thriller", "Mystery"], "faibles": ["Adventure", "Comedy", "Supernatural", "Drama"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2955,7 +2861,6 @@ module.exports = {
         {"id": "serveuse", "name": "Serveuse", "price": 250, "hair": "#d87999", "main": "#cb4d77", "accent": "#f7e4ea", "dark": "#3c1723"},
       ] },
     "painter": { name: "Peintre", price: 300, style: "standard",
-      combat: {"con": 98, "def": 4, "atk": 25, "rap": 13, "pre": 6, "forts": ["Sci-Fi", "Drama", "Mahou Shoujo", "Mystery"], "faibles": ["Thriller", "Comedy", "Supernatural", "Ecchi"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 300, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -2985,7 +2890,6 @@ module.exports = {
         {"id": "mucha", "name": "Mucha", "price": 250, "hair": "#79b8d8", "main": "#4da1cb", "accent": "#e4f0f7", "dark": "#17303c"},
       ] },
     "fall": { name: "Automne", price: 350, style: "standard",
-      combat: {"con": 96, "def": 1, "atk": 29, "rap": 5, "pre": 16, "forts": ["Thriller", "Mecha", "Ecchi", "Fantasy"], "faibles": ["Sci-Fi", "Mahou Shoujo", "Adventure", "Mystery"], "ultime": {"name": "Final explosif", "icon": "💥", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 350, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -3017,7 +2921,6 @@ module.exports = {
   } },
   "haruki": { name: "Haruki", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 88, "def": 4, "atk": 25, "rap": 13, "pre": 10, "forts": ["Music", "Adventure", "Mecha", "Psychological"], "faibles": ["Thriller", "Drama", "Supernatural", "Sports"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "vert", "name": "Vert", "price": 0, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3049,7 +2952,6 @@ module.exports = {
   } },
   "asuka": { name: "Asuka", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 133, "def": 14, "atk": 22, "rap": 4, "pre": 0, "forts": ["Mystery", "Sports", "Horror", "Psychological"], "faibles": ["Thriller", "Fantasy", "Mecha", "Music"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "vert", "name": "Vert", "price": 0, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3081,7 +2983,6 @@ module.exports = {
         {"id": "stellaire", "name": "Stellaire", "price": 250, "hair": "#d87992", "main": "#cb4d6e", "accent": "#f7e4e9", "dark": "#3c1721"},
       ] },
     "summer": { name: "Été", price: 300, style: "standard",
-      combat: {"con": 109, "def": 9, "atk": 26, "rap": 8, "pre": 9, "forts": ["Drama", "Mahou Shoujo", "Ecchi", "Mystery"], "faibles": ["Thriller", "Supernatural", "Horror", "Sports"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 300, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -3113,7 +3014,6 @@ module.exports = {
   } },
   "fira": { name: "Fira", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 102, "def": 5, "atk": 26, "rap": 5, "pre": 8, "forts": ["Romance", "Supernatural", "Horror", "Fantasy"], "faibles": ["Drama", "Adventure", "Psychological", "Music"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "bleu-canard", "name": "Bleu canard", "price": 0, "hair": "#5fb3b3", "main": "#2a9a9a", "accent": "#dfefef", "dark": "#0c2e2e"},
         {"id": "lilas", "name": "Lilas", "price": 150, "hair": "#c9b3e1", "main": "#b89ad8", "accent": "#f4eff9", "dark": "#372e40"},
@@ -3145,7 +3045,6 @@ module.exports = {
         {"id": "prosperite", "name": "Prospérité", "price": 250, "hair": "#79d8ba", "main": "#4dcba3", "accent": "#e4f7f1", "dark": "#173c30"},
       ] },
     "spring": { name: "Printemps", price: 300, style: "standard",
-      combat: {"con": 96, "def": 4, "atk": 23, "rap": 15, "pre": 8, "forts": ["Thriller", "Sci-Fi", "Music", "Adventure"], "faibles": ["Mystery", "Drama", "Mahou Shoujo", "Sports"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 300, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -3177,7 +3076,6 @@ module.exports = {
   } },
   "naomi": { name: "Naomi", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 100, "def": 4, "atk": 25, "rap": 13, "pre": 10, "forts": ["Sci-Fi", "Ecchi", "Adventure", "Sports"], "faibles": ["Mystery", "Horror", "Mahou Shoujo", "Slice of Life"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 0, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3207,7 +3105,6 @@ module.exports = {
         {"id": "tora", "name": "Tora", "price": 250, "hair": "#d879d3", "main": "#cb4dc5", "accent": "#f7e4f6", "dark": "#3c173b"},
       ] },
     "spring": { name: "Printemps", price: 300, style: "standard",
-      combat: {"con": 100, "def": 2, "atk": 24, "rap": 18, "pre": 8, "forts": ["Adventure", "Fantasy", "Sci-Fi", "Romance"], "faibles": ["Horror", "Sports", "Slice of Life", "Music"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 300, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -3239,7 +3136,6 @@ module.exports = {
   } },
   "kumiko": { name: "Kumiko", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 108, "def": 6, "atk": 26, "rap": 5, "pre": 7, "forts": ["Sci-Fi", "Mahou Shoujo", "Adventure", "Thriller"], "faibles": ["Psychological", "Sports", "Ecchi", "Supernatural"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 0, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3271,7 +3167,6 @@ module.exports = {
         {"id": "nekomata", "name": "Nekomata", "price": 250, "hair": "#79d8b8", "main": "#4dcba1", "accent": "#e4f7f0", "dark": "#173c30"},
       ] },
     "summer": { name: "Été", price: 300, style: "standard",
-      combat: {"con": 126, "def": 14, "atk": 21, "rap": 0, "pre": 5, "forts": ["Thriller", "Ecchi", "Psychological", "Music"], "faibles": ["Slice of Life", "Drama", "Romance", "Comedy"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 300, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -3303,7 +3198,6 @@ module.exports = {
   } },
   "sachiko": { name: "Sachiko", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 99, "def": 0, "atk": 25, "rap": 16, "pre": 6, "forts": ["Fantasy", "Comedy", "Supernatural", "Sports"], "faibles": ["Horror", "Mahou Shoujo", "Slice of Life", "Thriller"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "vert", "name": "Vert", "price": 0, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3333,7 +3227,6 @@ module.exports = {
         {"id": "grenade", "name": "Grenade", "price": 250, "hair": "#79d8c0", "main": "#4dcbab", "accent": "#e4f7f2", "dark": "#173c33"},
       ] },
     "fall": { name: "Automne", price: 300, style: "standard",
-      combat: {"con": 100, "def": 2, "atk": 23, "rap": 15, "pre": 8, "forts": ["Romance", "Ecchi", "Mystery", "Comedy"], "faibles": ["Mahou Shoujo", "Adventure", "Sci-Fi", "Psychological"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 300, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3365,7 +3258,6 @@ module.exports = {
   } },
   "kasumi": { name: "Kasumi", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 111, "def": 6, "atk": 26, "rap": 7, "pre": 6, "forts": ["Mystery", "Mahou Shoujo", "Slice of Life", "Drama"], "faibles": ["Sports", "Fantasy", "Psychological", "Mecha"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "indigo", "name": "Indigo", "price": 0, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -3397,7 +3289,6 @@ module.exports = {
   } },
   "shin": { name: "Shin", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 110, "def": 7, "atk": 23, "rap": 6, "pre": 7, "forts": ["Sci-Fi", "Drama", "Romance", "Sports"], "faibles": ["Fantasy", "Psychological", "Horror", "Action"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3427,7 +3318,6 @@ module.exports = {
         {"id": "panthere-des-neiges", "name": "Panthere des neiges", "price": 250, "hair": "#79d8cb", "main": "#4dcbba", "accent": "#e4f7f4", "dark": "#173c37"},
       ] },
     "maid": { name: "Soubrette", price: 300, style: "standard",
-      combat: {"con": 93, "def": 0, "atk": 27, "rap": 6, "pre": 12, "forts": ["Mecha", "Drama", "Sci-Fi", "Thriller"], "faibles": ["Romance", "Action", "Comedy", "Mystery"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 300, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3459,7 +3349,6 @@ module.exports = {
   } },
   "lilith": { name: "Lilith", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 89, "def": 3, "atk": 26, "rap": 13, "pre": 10, "forts": ["Sports", "Psychological", "Mystery", "Drama"], "faibles": ["Ecchi", "Adventure", "Sci-Fi", "Thriller"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 0, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3491,7 +3380,6 @@ module.exports = {
         {"id": "comtesse", "name": "Comtesse", "price": 250, "hair": "#be79d8", "main": "#a94dcb", "accent": "#f2e4f7", "dark": "#32173c"},
       ] },
     "schoolgirl": { name: "Écolière", price: 300, style: "standard",
-      combat: {"con": 86, "def": 0, "atk": 27, "rap": 5, "pre": 16, "forts": ["Mecha", "Comedy", "Sci-Fi", "Horror"], "faibles": ["Mystery", "Drama", "Fantasy", "Music"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "indigo", "name": "Indigo", "price": 300, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -3521,7 +3409,6 @@ module.exports = {
         {"id": "aurore", "name": "Aurore", "price": 250, "hair": "#79d8cf", "main": "#4dcbc0", "accent": "#e4f7f5", "dark": "#173c39"},
       ] },
     "butler": { name: "Majordome", price: 350, style: "standard",
-      combat: {"con": 87, "def": 3, "atk": 27, "rap": 4, "pre": 16, "forts": ["Adventure", "Slice of Life", "Psychological", "Supernatural"], "faibles": ["Horror", "Drama", "Mystery", "Sports"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 350, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3551,7 +3438,6 @@ module.exports = {
         {"id": "clair-de-lune", "name": "Clair de lune", "price": 250, "hair": "#e1e2ed", "main": "#d7d9e8", "accent": "#f9f9fb", "dark": "#404145"},
       ] },
     "winter": { name: "Hiver", price: 400, style: "standard",
-      combat: {"con": 134, "def": 15, "atk": 21, "rap": 0, "pre": 3, "forts": ["Supernatural", "Mecha", "Action", "Thriller"], "faibles": ["Slice of Life", "Psychological", "Horror", "Mahou Shoujo"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "blanc", "name": "Blanc", "price": 400, "hair": "#f2f4f7", "main": "#eef1f5", "accent": "#fcfcfd", "dark": "#474849"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -3583,7 +3469,6 @@ module.exports = {
   } },
   "mao": { name: "Mao", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 98, "def": 1, "atk": 26, "rap": 13, "pre": 8, "forts": ["Mystery", "Horror", "Slice of Life", "Fantasy"], "faibles": ["Mahou Shoujo", "Comedy", "Thriller", "Sci-Fi"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 0, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3617,7 +3502,6 @@ module.exports = {
         {"id": "infirmiere", "name": "Infirmière", "price": 250, "hair": "#79d88c", "main": "#4dcb66", "accent": "#e4f7e8", "dark": "#173c1e"},
       ] },
     "student president": { name: "Présidente des élèves", price: 300, style: "standard",
-      combat: {"con": 130, "def": 13, "atk": 22, "rap": 2, "pre": 3, "forts": ["Mystery", "Horror", "Psychological", "Action"], "faibles": ["Sports", "Slice of Life", "Ecchi", "Adventure"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 300, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3647,7 +3531,6 @@ module.exports = {
         {"id": "seitokai", "name": "Seitokai", "price": 250, "hair": "#7fd879", "main": "#55cb4d", "accent": "#e5f7e4", "dark": "#193c17"},
       ] },
     "demon lord": { name: "Seigneur démon", price: 350, style: "standard",
-      combat: {"con": 100, "def": 8, "atk": 24, "rap": 5, "pre": 8, "forts": ["Drama", "Sci-Fi", "Supernatural", "Adventure"], "faibles": ["Fantasy", "Psychological", "Mystery", "Thriller"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 350, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3677,7 +3560,6 @@ module.exports = {
         {"id": "morelle", "name": "Morelle", "price": 250, "hair": "#79abd8", "main": "#4d90cb", "accent": "#e4eef7", "dark": "#172b3c"},
       ] },
     "spring": { name: "Printemps", price: 400, style: "standard",
-      combat: {"con": 94, "def": 4, "atk": 23, "rap": 14, "pre": 8, "forts": ["Sports", "Drama", "Horror", "Romance"], "faibles": ["Fantasy", "Sci-Fi", "Mahou Shoujo", "Psychological"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 400, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -3707,7 +3589,6 @@ module.exports = {
         {"id": "majushage", "name": "Majushage", "price": 250, "hair": "#d8b379", "main": "#cb9a4d", "accent": "#f7efe4", "dark": "#3c2e17"},
       ] },
     "winter": { name: "Hiver", price: 450, style: "standard",
-      combat: {"con": 99, "def": 4, "atk": 25, "rap": 18, "pre": 10, "forts": ["Sports", "Thriller", "Slice of Life", "Music"], "faibles": ["Psychological", "Mystery", "Horror", "Action"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 450, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -3739,7 +3620,6 @@ module.exports = {
   } },
   "kei": { name: "Kei", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 92, "def": 4, "atk": 26, "rap": 14, "pre": 8, "forts": ["Action", "Drama", "Psychological", "Fantasy"], "faibles": ["Music", "Ecchi", "Sci-Fi", "Thriller"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "marron", "name": "Marron", "price": 0, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3771,7 +3651,6 @@ module.exports = {
   } },
   "akane": { name: "Akane", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 93, "def": 1, "atk": 24, "rap": 18, "pre": 10, "forts": ["Comedy", "Romance", "Action", "Slice of Life"], "faibles": ["Mecha", "Mahou Shoujo", "Supernatural", "Sci-Fi"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3805,7 +3684,6 @@ module.exports = {
   } },
   "umi": { name: "Umi", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 124, "def": 11, "atk": 22, "rap": 1, "pre": 5, "forts": ["Comedy", "Sci-Fi", "Action", "Thriller"], "faibles": ["Ecchi", "Fantasy", "Romance", "Mystery"], "ultime": {"name": "Rempart", "icon": "🛡️", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3835,7 +3713,6 @@ module.exports = {
         {"id": "notturno", "name": "Notturno", "price": 250, "hair": "#79d8cc", "main": "#4dcbbc", "accent": "#e4f7f4", "dark": "#173c38"},
       ] },
     "drummer": { name: "Batteuse", price: 300, style: "standard",
-      combat: {"con": 131, "def": 10, "atk": 21, "rap": 0, "pre": 2, "forts": ["Supernatural", "Comedy", "Music", "Mahou Shoujo"], "faibles": ["Fantasy", "Thriller", "Adventure", "Ecchi"], "ultime": {"name": "Rempart", "icon": "🛡️", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 300, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3867,7 +3744,6 @@ module.exports = {
   } },
   "etsuko": { name: "Etsuko", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 97, "def": 2, "atk": 26, "rap": 18, "pre": 7, "forts": ["Mecha", "Action", "Sci-Fi", "Music"], "faibles": ["Supernatural", "Comedy", "Sports", "Ecchi"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "vert", "name": "Vert", "price": 0, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3901,7 +3777,6 @@ module.exports = {
   } },
   "yasuko": { name: "Yasuko", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 88, "def": 1, "atk": 29, "rap": 7, "pre": 12, "forts": ["Psychological", "Mecha", "Supernatural", "Fantasy"], "faibles": ["Mahou Shoujo", "Music", "Comedy", "Mystery"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "vert", "name": "Vert", "price": 0, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3933,7 +3808,6 @@ module.exports = {
   } },
   "yin yan": { name: "Yin Yan", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 134, "def": 14, "atk": 21, "rap": 2, "pre": 5, "forts": ["Music", "Ecchi", "Drama", "Slice of Life"], "faibles": ["Thriller", "Sci-Fi", "Supernatural", "Horror"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3967,7 +3841,6 @@ module.exports = {
         {"id": "mort-vivant", "name": "Mort vivant", "price": 250, "hair": "#9ad879", "main": "#79cb4d", "accent": "#eaf7e4", "dark": "#243c17"},
       ] },
     "mahou shoujo": { name: "Magical girl", price: 300, style: "standard",
-      combat: {"con": 90, "def": 2, "atk": 26, "rap": 16, "pre": 7, "forts": ["Mahou Shoujo", "Supernatural", "Comedy", "Horror"], "faibles": ["Adventure", "Psychological", "Sci-Fi", "Slice of Life"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 300, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -3997,7 +3870,6 @@ module.exports = {
         {"id": "lapis-lazuli", "name": "Lapis lazuli", "price": 250, "hair": "#d8cb79", "main": "#cbba4d", "accent": "#f7f4e4", "dark": "#3c3717"},
       ] },
     "winter": { name: "Hiver", price: 350, style: "standard",
-      combat: {"con": 87, "def": 1, "atk": 31, "rap": 4, "pre": 17, "forts": ["Music", "Drama", "Ecchi", "Thriller"], "faibles": ["Romance", "Psychological", "Mahou Shoujo", "Comedy"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 350, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -4027,7 +3899,6 @@ module.exports = {
         {"id": "pain-d-epices", "name": "Pain d'épices", "price": 250, "hair": "#a079d8", "main": "#814dcb", "accent": "#ece4f7", "dark": "#26173c"},
       ] },
     "summer": { name: "Été", price: 400, style: "standard",
-      combat: {"con": 131, "def": 10, "atk": 22, "rap": 0, "pre": 3, "forts": ["Psychological", "Sports", "Action", "Supernatural"], "faibles": ["Mystery", "Music", "Ecchi", "Thriller"], "ultime": {"name": "Rempart", "icon": "🛡️", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 400, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -4059,7 +3930,6 @@ module.exports = {
   } },
   "ayu": { name: "Ayu", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 89, "def": 4, "atk": 23, "rap": 17, "pre": 6, "forts": ["Sports", "Slice of Life", "Ecchi", "Mecha"], "faibles": ["Fantasy", "Adventure", "Comedy", "Romance"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 0, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4089,7 +3959,6 @@ module.exports = {
         {"id": "electrique", "name": "Électrique", "price": 250, "hair": "#f6db6f", "main": "#f4d03f", "accent": "#fdf7e2", "dark": "#493e12"},
       ] },
     "fall": { name: "Automne", price: 300, style: "standard",
-      combat: {"con": 134, "def": 13, "atk": 22, "rap": 2, "pre": 1, "forts": ["Ecchi", "Sci-Fi", "Action", "Drama"], "faibles": ["Thriller", "Comedy", "Psychological", "Slice of Life"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "blond", "name": "Blond", "price": 300, "hair": "#f0dda7", "main": "#ecd28a", "accent": "#fcf8ed", "dark": "#463f29"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -4121,7 +3990,6 @@ module.exports = {
   } },
   "miku": { name: "Miku", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 108, "def": 9, "atk": 24, "rap": 5, "pre": 8, "forts": ["Fantasy", "Mecha", "Sci-Fi", "Sports"], "faibles": ["Thriller", "Supernatural", "Adventure", "Ecchi"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4153,7 +4021,6 @@ module.exports = {
   } },
   "eksu": { name: "Eksu", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 87, "def": 3, "atk": 31, "rap": 8, "pre": 13, "forts": ["Mystery", "Fantasy", "Horror", "Sci-Fi"], "faibles": ["Drama", "Comedy", "Romance", "Mahou Shoujo"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4187,7 +4054,6 @@ module.exports = {
   } },
   "victoria": { name: "Victoria", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 128, "def": 14, "atk": 22, "rap": 2, "pre": 5, "forts": ["Romance", "Mecha", "Sci-Fi", "Action"], "faibles": ["Comedy", "Music", "Horror", "Mahou Shoujo"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "violet", "name": "Violet", "price": 0, "hair": "#936fc3", "main": "#6f3fb0", "accent": "#e9e2f3", "dark": "#211234"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4219,7 +4085,6 @@ module.exports = {
   } },
   "kiku": { name: "Kiku", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 94, "def": 4, "atk": 23, "rap": 15, "pre": 8, "forts": ["Ecchi", "Slice of Life", "Drama", "Supernatural"], "faibles": ["Sci-Fi", "Psychological", "Romance", "Sports"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "marron", "name": "Marron", "price": 0, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4251,7 +4116,6 @@ module.exports = {
   } },
   "sera": { name: "Sera", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 88, "def": 4, "atk": 26, "rap": 18, "pre": 10, "forts": ["Supernatural", "Horror", "Mahou Shoujo", "Fantasy"], "faibles": ["Action", "Comedy", "Slice of Life", "Sports"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "blanc", "name": "Blanc", "price": 0, "hair": "#f2f4f7", "main": "#eef1f5", "accent": "#fcfcfd", "dark": "#474849"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4281,7 +4145,6 @@ module.exports = {
         {"id": "aural", "name": "Aural", "price": 250, "hair": "#79d893", "main": "#4dcb70", "accent": "#e4f7e9", "dark": "#173c21"},
       ] },
     "summer": { name: "Été", price: 300, style: "standard",
-      combat: {"con": 128, "def": 14, "atk": 22, "rap": 2, "pre": 1, "forts": ["Sports", "Slice of Life", "Action", "Mystery"], "faibles": ["Drama", "Mecha", "Fantasy", "Mahou Shoujo"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "orange", "name": "Orange", "price": 300, "hair": "#e79c60", "main": "#e07b2c", "accent": "#faebdf", "dark": "#43240d"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -4313,7 +4176,6 @@ module.exports = {
   } },
   "ignis": { name: "Ignis", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 109, "def": 8, "atk": 23, "rap": 8, "pre": 6, "forts": ["Music", "Thriller", "Ecchi", "Mahou Shoujo"], "faibles": ["Mecha", "Mystery", "Psychological", "Adventure"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4343,7 +4205,6 @@ module.exports = {
         {"id": "lunaire", "name": "Lunaire", "price": 250, "hair": "#d879c8", "main": "#cb4db6", "accent": "#f7e4f4", "dark": "#3c1736"},
       ] },
     "adventurer": { name: "Aventurier", price: 300, style: "standard",
-      combat: {"con": 127, "def": 12, "atk": 21, "rap": 0, "pre": 0, "forts": ["Ecchi", "Thriller", "Drama", "Psychological"], "faibles": ["Music", "Sports", "Mahou Shoujo", "Supernatural"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 300, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4373,7 +4234,6 @@ module.exports = {
         {"id": "tabou", "name": "Tabou", "price": 250, "hair": "#7e79d8", "main": "#534dcb", "accent": "#e5e4f7", "dark": "#18173c"},
       ] },
     "summer": { name: "Été", price: 350, style: "standard",
-      combat: {"con": 90, "def": 3, "atk": 24, "rap": 13, "pre": 6, "forts": ["Sci-Fi", "Comedy", "Ecchi", "Slice of Life"], "faibles": ["Mahou Shoujo", "Thriller", "Horror", "Adventure"], "ultime": {"name": "Pas de côté", "icon": "🌀", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×1,8.", "effet": {"garde": 1, "degats": 1.8}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 350, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4405,7 +4265,6 @@ module.exports = {
   } },
   "rin": { name: "Rin", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 106, "def": 5, "atk": 23, "rap": 4, "pre": 7, "forts": ["Fantasy", "Action", "Mahou Shoujo", "Romance"], "faibles": ["Mecha", "Ecchi", "Slice of Life", "Adventure"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "indigo", "name": "Indigo", "price": 0, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -4437,7 +4296,6 @@ module.exports = {
   } },
   "emiri": { name: "Emiri", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 91, "def": 2, "atk": 27, "rap": 4, "pre": 16, "forts": ["Drama", "Romance", "Sports", "Fantasy"], "faibles": ["Ecchi", "Adventure", "Comedy", "Supernatural"], "ultime": {"name": "Final explosif", "icon": "💥", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4468,7 +4326,6 @@ module.exports = {
         {"id": "saint-valentin", "name": "Saint valentin", "price": 250, "hair": "#97d879", "main": "#75cb4d", "accent": "#eaf7e4", "dark": "#233c17"},
       ] },
     "fall": { name: "Automne", price: 300, style: "standard",
-      combat: {"con": 96, "def": 1, "atk": 30, "rap": 5, "pre": 15, "forts": ["Slice of Life", "Adventure", "Horror", "Psychological"], "faibles": ["Mahou Shoujo", "Drama", "Sci-Fi", "Mecha"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 300, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -4500,7 +4357,6 @@ module.exports = {
   } },
   "ichika": { name: "Ichika", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 88, "def": 0, "atk": 31, "rap": 5, "pre": 13, "forts": ["Romance", "Supernatural", "Fantasy", "Drama"], "faibles": ["Slice of Life", "Music", "Thriller", "Psychological"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "indigo", "name": "Indigo", "price": 0, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -4532,7 +4388,6 @@ module.exports = {
   } },
   "neoko": { name: "Neoko", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 96, "def": 1, "atk": 27, "rap": 4, "pre": 17, "forts": ["Adventure", "Mystery", "Mahou Shoujo", "Horror"], "faibles": ["Ecchi", "Music", "Mecha", "Comedy"], "ultime": {"name": "Coup de théâtre", "icon": "🎭", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4562,7 +4417,6 @@ module.exports = {
         {"id": "sombre", "name": "Sombre", "price": 250, "hair": "#d8b779", "main": "#cb9f4d", "accent": "#f7f0e4", "dark": "#3c2f17"},
       ] },
     "summer": { name: "Été", price: 300, style: "standard",
-      combat: {"con": 105, "def": 8, "atk": 25, "rap": 8, "pre": 7, "forts": ["Comedy", "Adventure", "Mecha", "Ecchi"], "faibles": ["Slice of Life", "Romance", "Mahou Shoujo", "Thriller"], "ultime": {"name": "Ovation", "icon": "👏", "desc": "Soigne 20 % de ses PV max, pare la prochaine attaque.", "effet": {"soin": 0.2, "garde": 1}}},
       colors: [
         {"id": "marron", "name": "Marron", "price": 300, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
         {"id": "gris", "name": "Gris", "price": 150, "hair": "#a7abb2", "main": "#8a8f99", "accent": "#edeeef", "dark": "#292a2d"},
@@ -4594,7 +4448,6 @@ module.exports = {
   } },
   "elika": { name: "Elika", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 96, "def": 1, "atk": 30, "rap": 8, "pre": 18, "forts": ["Fantasy", "Comedy", "Ecchi", "Mystery"], "faibles": ["Sports", "Mecha", "Mahou Shoujo", "Supernatural"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "marron", "name": "Marron", "price": 0, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4626,7 +4479,6 @@ module.exports = {
   } },
   "mofuji": { name: "Mofuji", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 107, "def": 7, "atk": 26, "rap": 8, "pre": 9, "forts": ["Thriller", "Sports", "Mystery", "Sci-Fi"], "faibles": ["Romance", "Comedy", "Fantasy", "Slice of Life"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4658,7 +4510,6 @@ module.exports = {
   } },
   "arai": { name: "Arai", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 101, "def": 8, "atk": 23, "rap": 5, "pre": 8, "forts": ["Sci-Fi", "Psychological", "Mystery", "Ecchi"], "faibles": ["Supernatural", "Romance", "Mahou Shoujo", "Slice of Life"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 0, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4690,7 +4541,6 @@ module.exports = {
   } },
   "yua": { name: "Yua", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 126, "def": 15, "atk": 22, "rap": 1, "pre": 0, "forts": ["Romance", "Action", "Supernatural", "Sports"], "faibles": ["Comedy", "Fantasy", "Slice of Life", "Mecha"], "ultime": {"name": "Mur du son", "icon": "🔊", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "blanc", "name": "Blanc", "price": 0, "hair": "#f2f4f7", "main": "#eef1f5", "accent": "#fcfcfd", "dark": "#474849"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4722,7 +4572,6 @@ module.exports = {
   } },
   "kaori": { name: "Kaori", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 103, "def": 5, "atk": 26, "rap": 6, "pre": 9, "forts": ["Music", "Mystery", "Romance", "Mahou Shoujo"], "faibles": ["Psychological", "Drama", "Slice of Life", "Thriller"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "vert", "name": "Vert", "price": 0, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4752,7 +4601,6 @@ module.exports = {
         {"id": "patte-de-tigre", "name": "Patte de tigre", "price": 250, "hair": "#b1d879", "main": "#98cb4d", "accent": "#eff7e4", "dark": "#2d3c17"},
       ] },
     "spring": { name: "Printemps", price: 300, style: "standard",
-      combat: {"con": 131, "def": 10, "atk": 19, "rap": 2, "pre": 5, "forts": ["Sports", "Ecchi", "Psychological", "Thriller"], "faibles": ["Romance", "Horror", "Mystery", "Action"], "ultime": {"name": "Rempart", "icon": "🛡️", "desc": "Pare les 2 prochaines attaques.", "effet": {"garde": 2}}},
       colors: [
         {"id": "vert", "name": "Vert", "price": 300, "hair": "#6eb386", "main": "#3e9a5e", "accent": "#e2efe6", "dark": "#122e1c"},
         {"id": "marron", "name": "Marron", "price": 150, "hair": "#9b7d68", "main": "#7a5236", "accent": "#ebe5e0", "dark": "#241810"},
@@ -4784,7 +4632,6 @@ module.exports = {
   } },
   "saki": { name: "Saki", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 103, "def": 5, "atk": 26, "rap": 6, "pre": 6, "forts": ["Slice of Life", "Drama", "Sci-Fi", "Psychological"], "faibles": ["Comedy", "Action", "Ecchi", "Mecha"], "ultime": {"name": "Pause thé", "icon": "🍵", "desc": "Soigne 30 % de ses PV max.", "effet": {"soin": 0.3}}},
       colors: [
         {"id": "blanc", "name": "Blanc", "price": 0, "hair": "#f2f4f7", "main": "#eef1f5", "accent": "#fcfcfd", "dark": "#474849"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4816,7 +4663,6 @@ module.exports = {
   } },
   "hanabi": { name: "Hanabi", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 106, "def": 9, "atk": 23, "rap": 4, "pre": 6, "forts": ["Sports", "Slice of Life", "Psychological", "Action"], "faibles": ["Romance", "Comedy", "Adventure", "Sci-Fi"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4846,7 +4692,6 @@ module.exports = {
         {"id": "volcan", "name": "Volcan", "price": 250, "hair": "#d89f79", "main": "#cb7f4d", "accent": "#f7ebe4", "dark": "#3c2617"},
       ] },
     "winter": { name: "Hiver", price: 300, style: "standard",
-      combat: {"con": 94, "def": 0, "atk": 29, "rap": 7, "pre": 17, "forts": ["Action", "Slice of Life", "Sports", "Sci-Fi"], "faibles": ["Romance", "Drama", "Horror", "Fantasy"], "ultime": {"name": "Final explosif", "icon": "💥", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "jaune", "name": "Jaune", "price": 300, "hair": "#edcf6f", "main": "#e8c040", "accent": "#fbf5e2", "dark": "#453913"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4878,7 +4723,6 @@ module.exports = {
   } },
   "fukami": { name: "Fukami", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 89, "def": 0, "atk": 24, "rap": 18, "pre": 10, "forts": ["Mahou Shoujo", "Fantasy", "Mecha", "Slice of Life"], "faibles": ["Sci-Fi", "Adventure", "Comedy", "Thriller"], "ultime": {"name": "Contre-attaque", "icon": "💨", "desc": "Pare la prochaine attaque, prochaine bonne réponse ×2.", "effet": {"degats": 2, "garde": 1}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4910,7 +4754,6 @@ module.exports = {
   } },
   "asahi": { name: "Asahi", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 99, "def": 4, "atk": 24, "rap": 16, "pre": 6, "forts": ["Sports", "Slice of Life", "Sci-Fi", "Horror"], "faibles": ["Mystery", "Psychological", "Fantasy", "Thriller"], "ultime": {"name": "Tempo rapide", "icon": "⚡", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rouge", "name": "Rouge", "price": 0, "hair": "#e1727b", "main": "#d8434f", "accent": "#f9e2e4", "dark": "#401417"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4942,7 +4785,6 @@ module.exports = {
   } },
   "hinase": { name: "Hinase", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 94, "def": 2, "atk": 29, "rap": 6, "pre": 17, "forts": ["Ecchi", "Drama", "Mystery", "Mecha"], "faibles": ["Horror", "Fantasy", "Romance", "Psychological"], "ultime": {"name": "Final explosif", "icon": "💥", "desc": "Prochaine bonne réponse ×2,2.", "effet": {"degats": 2.2}}},
       colors: [
         {"id": "rose", "name": "Rose", "price": 0, "hair": "#e79bbc", "main": "#e07aa6", "accent": "#faebf1", "dark": "#432431"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -4974,7 +4816,6 @@ module.exports = {
   } },
   "alexandra": { name: "Alexandra", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 106, "def": 8, "atk": 24, "rap": 5, "pre": 8, "forts": ["Comedy", "Psychological", "Drama", "Sci-Fi"], "faibles": ["Mystery", "Mecha", "Horror", "Fantasy"], "ultime": {"name": "Mélodie apaisante", "icon": "🎶", "desc": "Soigne 25 % de ses PV max.", "effet": {"soin": 0.25}}},
       colors: [
         {"id": "bleu", "name": "Bleu", "price": 0, "hair": "#6c9fd9", "main": "#3b7fcd", "accent": "#e1ebf7", "dark": "#11263d"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -5006,7 +4847,6 @@ module.exports = {
   } },
   "oro": { name: "Oro", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 132, "def": 13, "atk": 20, "rap": 1, "pre": 2, "forts": ["Slice of Life", "Horror", "Supernatural", "Fantasy"], "faibles": ["Romance", "Thriller", "Music", "Mecha"], "ultime": {"name": "Contre-temps", "icon": "⏸️", "desc": "Soigne 10 % de ses PV max, pare la prochaine attaque.", "effet": {"garde": 1, "soin": 0.1}}},
       colors: [
         {"id": "blanc", "name": "Blanc", "price": 0, "hair": "#f2f4f7", "main": "#eef1f5", "accent": "#fcfcfd", "dark": "#474849"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -5023,7 +4863,6 @@ module.exports = {
   } },
   "nyaka": { name: "Nyaka", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 92, "def": 0, "atk": 28, "rap": 5, "pre": 15, "forts": ["Mecha", "Fantasy", "Drama", "Sports"], "faibles": ["Slice of Life", "Mahou Shoujo", "Action", "Psychological"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "jaune", "name": "Jaune", "price": 0, "hair": "#edcf6f", "main": "#e8c040", "accent": "#fbf5e2", "dark": "#453913"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},
@@ -5040,7 +4879,6 @@ module.exports = {
   } },
   "tetsuro": { name: "Tetsuro", desc: "Personnage d'AnimeMusicQuiz.", outfits: {
     "standard": { name: "Standard", price: 0, style: "standard",
-      combat: {"con": 96, "def": 1, "atk": 27, "rap": 8, "pre": 15, "forts": ["Romance", "Horror", "Comedy", "Supernatural"], "faibles": ["Action", "Psychological", "Adventure", "Music"], "ultime": {"name": "Crescendo", "icon": "🎺", "desc": "Prochaine bonne réponse ×2,5.", "effet": {"degats": 2.5}}},
       colors: [
         {"id": "noir", "name": "Noir", "price": 0, "hair": "#5a5960", "main": "#24222b", "accent": "#dedddf", "dark": "#0a0a0c"},
         {"id": "indigo", "name": "Indigo", "price": 150, "hair": "#6f6bb3", "main": "#3f3a9a", "accent": "#e2e1ef", "dark": "#12112e"},

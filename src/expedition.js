@@ -1,11 +1,25 @@
-// « Expédition » : aventure en trois étages, en équipe de 1 à 4 héros, comme le donjon du Nexus
+// « Expédition » : aventure en trois étages, en équipe de 1 à 4 héros, calquée sur le donjon du Nexus
 // d'AnimeMusicQuiz. Seul, on mène jusqu'à 4 héros ; en room, chaque joueur (4 au plus) en amène un.
 // On avance sur une carte (combats, élites, repos, trésors, mystères, boss). En combat, tour par
-// tour : à chaque extrait, c'est le tour d'un héros ; si l'équipe trouve l'animé, il frappe
-// l'ennemi visé. Sinon, le compte à rebours des ennemis baisse et ceux qui arrivent à zéro attaquent.
+// tour : à chaque extrait, c'est le tour d'un héros ; si l'équipe trouve l'animé, il attaque l'ennemi
+// visé. Comme dans le Nexus, chaque ennemi a un compte à rebours qui baisse à chaque extrait :
+// à zéro, il attaque, que l'équipe ait trouvé ou non.
 // Règles pures, partagées par le processus principal (Node, tests) et la page.
+//
+// Ce qui vient d'AMQ (relevé dans le jeu le 9 décembre 2026, et page « Damage » du wiki) :
+//   - les 5 stats et leurs valeurs (src/stats-personnages.js), PV max = 1,1 × Constitution + 10
+//   - les dégâts : (111 × multiplicateur + 25) × tirage 0,85–1 × (1 + 0,2 par genre), arrondi au
+//     supérieur ; multiplicateur selon Attaque ÷ Défense ; ×0,9 sur un avatar ; esquive (Esquive ÷ 45
+//     contre un tirage de 0 à 20) : dégâts ÷ 2 et un bonus au hasard ; critique (Précision ÷ 67,5) :
+//     dégâts ×1,5 et un malus au hasard ; les ennemis n'esquivent pas et ne font pas de critique
+//   - les bonus et malus, les objets, les capacités et leurs recharges, les noms et icônes
+//   - les PV des ennemis du premier étage (Tempête de bits 347, Lanceur de sorts 297) et leur compte
+//     à rebours (3 tours) ; leur attaque est calée sur un coup observé (17 dégâts esquivés)
+// Ce qu'AMQ ne montre pas (valeurs posées, regroupées dans VAL) : l'ampleur des bonus et malus de
+// stats, les dégâts de Virus, la taille des boucliers et les stats des ennemis au-delà du premier étage.
 'use strict';
-
+// (dans une fonction : la page charge ce fichier comme un simple script, à côté des autres)
+(function () {
 const FLOORS = 3;
 const ROWS = 6;        // 5 rangées de salles puis le boss
 const LANES = 3;
@@ -13,64 +27,197 @@ const BASE_DURATION = 15; // secondes d'extrait en combat
 const MAX_PARTY = 4;
 const MAX_ITEMS = 3; // objets portés par un héros
 
-// Plus de classes (Barde, Duelliste, Gardien) : chaque personnage a ses propres stats. Un seul
-// profil neutre reste, sous l'ancien identifiant, pour les sauvegardes et les messages d'avant.
-const HEROES = {
-  barde: { name: 'Héros', icon: '', hpMul: 1, dmg: 1, relics: [], desc: '', unlock: 0, unlockText: '' },
+// Valeurs qu'AMQ n'affiche pas (voir plus haut)
+const VAL = {
+  statBuff: 0.2,       // bonus / malus d'attaque et de défense : ±20 % de dégâts (le wiki : malus d'attaque -20 %)
+  statMul: 1.25,       // bonus d'esquive et de précision : stat ×1,25
+  dureeHasard: 6,      // durée des bonus reçus en esquivant (observée : 6 tours)
+  dureeMalus: 3,       // durée des malus reçus sur un critique
+  virus: 0.05,         // Virus : 5 % des PV max au début de chaque tour
+  bouclier: 0.15,      // boucliers des objets : 15 % des PV max
+  cible: 3,            // « Ciblé » : 3 fois plus de chances d'être visé
+  // fragments (monnaie du donjon d'AMQ) : gagnés en combat, dépensés dans les ateliers et chez Fuwagi
+  fragments: { combat: 40, elite: 80, boss: 120, pillage: 30, mystere: 60 },
+  prixObjet: 90,       // objet d'atelier (rare : prixRare)
+  prixRare: 150,
+  prixSoin: 50,        // soin de 20 % des PV (prix d'AMQ entre deux étages, mode Endless)
+  prixFuwagi: 45,      // objet de la boutique de Fuwagi
 };
 
-// Profil sans tenue (anciennes sauvegardes, tests) : les règles d'avant les stats
-const BASE_PROFILE = { key: '', name: '', con: 100, def: 0, atk: 25, rap: 0, pre: 0, forts: [], faibles: [], ultime: null };
-const STRONG = 1.3;     // bonne réponse sur un genre fort
-const WEAK = 1.3;       // erreur sur un genre faible
-const CRIT = 1.5;       // coup critique (Précision)
-const ASSIST = 0.2;     // en room : +20 % de dégâts par coéquipier qui a aussi trouvé
-const ULT_MAX = 100;
-const ULT_GAIN = { correct: 15, fast: 10, strong: 5, hurt: 10, team: 5 }; // remplissage de la jauge d'ultime
+// Profil sans tenue (anciennes sauvegardes, tests) : Hibiki Standard
+const BASE_PROFILE = { key: '', name: '', con: 300, def: 300, esq: 300, atk: 300, pre: 300, forts: [], faibles: [], ultime: null };
 
-/** Stats réelles du héros (role : ignoré, gardé pour les anciens appels). */
-function heroStats(role, profile) {
-  const h = HEROES[role] || HEROES.barde;
-  const p = { ...BASE_PROFILE, ...(profile || {}) };
-  return { ...p, con: Math.round(p.con * h.hpMul), atk: Math.round(p.atk * h.dmg * 10) / 10 };
+/** PV max d'AMQ : 1,1 × Constitution + 10 (relevé : 300 -> 340, 270 -> 307, 240 -> 274). */
+const hpOf = con => Math.round(1.1 * (+con || 0) + 10);
+
+/* --------------------------------- Formule de dégâts --------------------------------- */
+/** Multiplicateur d'AMQ selon Attaque ÷ Défense (rendements décroissants au-delà de 1). */
+function damageMultiplier(atk, def) {
+  const r = Math.max(0, atk) / Math.max(1, def);
+  if (r <= 1) return 0.5 * r * r + 0.5 * r;
+  let m = 1;
+  for (let step = 1; step < r; step++) {
+    const part = Math.min(1, r - step);
+    m += (step === 1 ? 0.7 : 0.3 / (step - 1)) * part;
+  }
+  return m;
 }
+/** Dégâts de base d'AMQ : (111 × multiplicateur + 25) × tirage (0,85 à 1) × (1 + 0,2 par genre), arrondi au supérieur. */
+const baseDamage = (atk, def, rng, genres) => Math.ceil((111 * damageMultiplier(atk, def) + 25) * (0.85 + 0.15 * rng) * (1 + 0.2 * genres));
+// Esquive et critique : la stat divisée contre un tirage de 0 à 20
+const dodgeChance = esq => Math.min(1, Math.max(0, esq / 45 / 20));
+const critChance = pre => Math.min(1, Math.max(0, pre / 67.5 / 20));
+
 const hits = (list, genres) => (genres || []).filter(g => (list || []).includes(g));
 
-const RELICS = {
-  metronome: { name: 'Métronome', icon: '⏱️', desc: '+5 s pour chaque extrait.', rare: false },
-  partition: { name: 'Partition', icon: '📜', desc: "L'année de l'animé s'affiche pendant l'extrait.", rare: false },
-  initiale: { name: 'Loupe', icon: '🔎', desc: "L'initiale du titre s'affiche pendant l'extrait.", rare: false },
-  bouclier: { name: 'Bouclier', icon: '🛡️', desc: '-30 % de dégâts reçus par son porteur.', rare: false },
-  echo: { name: 'Écho', icon: '🌙', desc: 'Son porteur : dégâts ×1,5 sur les endings.', rare: false },
-  melomane: { name: 'Mélomane', icon: '🎧', desc: 'Son porteur : +25 % de dégâts.', rare: false },
-  trousse: { name: 'Trousse de soin', icon: '🩹', desc: '+25 PV max pour son porteur (et soigne 25 PV).', rare: false },
-  eclair: { name: 'Éclair', icon: '⚡', desc: 'Son porteur : réponse en moins de 4 s, dégâts ×2.', rare: true },
-  vampire: { name: 'Vampire', icon: '🦇', desc: 'Chaque frappe de son porteur le soigne de 6 PV.', rare: true },
-  seconde: { name: 'Seconde chance', icon: '🍀', desc: 'Une fois par combat, une erreur ne déclenche aucune attaque.', rare: true },
-  combo: { name: 'Combo', icon: '🔥', desc: "Son porteur : +15 % de dégâts par bonne réponse d'affilée de l'équipe.", rare: true },
-  joker: { name: 'Joker', icon: '🃏', desc: 'Une fois par combat : passer un extrait sans conséquence.', rare: true },
+/* ------------------------------------ Bonus et malus ------------------------------------ */
+// icone : fichier de assets/nexus/buffs (ou /ultimes) ; tours : durée par défaut ; null = sans fin
+const BUFFS = {
+  attaque: { nom: "Bonus d'attaque", icone: 'buffs/AttackBuff', desc: 'Attaque en hausse.', tours: 6 },
+  defense: { nom: 'Bonus de défense', icone: 'buffs/DefenseBuff', desc: 'Défense en hausse.', tours: 6 },
+  esquive: { nom: "Bonus d'esquive", icone: 'buffs/DodgeBuff', desc: "Plus de chances d'esquiver.", tours: 6 },
+  precision: { nom: 'Bonus de précision', icone: 'buffs/AccuracyBuff', desc: 'Plus de chances de coup critique.', tours: 6 },
+  attaque_moins: { nom: "Malus d'attaque", icone: 'buffs/AttackDebuff', desc: 'Attaque en baisse.', tours: 3, malus: true, commun: true },
+  defense_moins: { nom: 'Malus de défense', icone: 'buffs/DefenseDebuff', desc: 'Défense en baisse.', tours: 3, malus: true, commun: true },
+  breche: { nom: 'Brèche', icone: 'buffs/BypassBuff', desc: 'La prochaine attaque reçue fait 50 % de dégâts en plus.', tours: 3, malus: true, commun: true },
+  crash: { nom: 'Crash', icone: 'buffs/CrashDebuff', desc: 'La prochaine action est perdue.', tours: 3, malus: true, commun: true },
+  virus: { nom: 'Virus', icone: 'buffs/VirusDebuff', desc: 'Perd des PV au début de chaque tour.', tours: 3, malus: true, commun: true },
+  expose: { nom: 'Exposé', icone: 'buffs/ExposedDebuff', desc: 'Chaque attaque reçue inflige un malus au hasard.', tours: 8, malus: true },
+  cible: { nom: 'Ciblé', icone: 'buffs/FocusedDebuff', desc: 'Les ennemis visent ce personnage plus souvent.', tours: 6, malus: true },
+  charme: { nom: 'Charmé', icone: 'buffs/CharmedDebuff', desc: 'Ne vise plus que celui qui l\'a charmé, et fait 30 % de dégâts en moins.', tours: 3, malus: true },
+  ensorcele: { nom: 'Ensorcelé', icone: 'buffs/BewitchedBuff', desc: 'Au début de chaque tour : Crash, Virus ou Brèche pour 1 tour.', tours: 3, malus: true },
+  rappel_malus: { nom: 'Rappel', icone: 'buffs/EncoreDebuff', desc: 'La prochaine attaque de celui qui l\'a infligé est un coup critique.', tours: null, malus: true },
+  prison: { nom: 'Prison de glace', icone: 'buffs/IcePrisonDebuff', desc: 'Perd toutes ses actions, mais subit 90 % de dégâts en moins.', tours: 3, malus: true },
+  bombe: { nom: 'Bombe rapide', icone: 'buffs/QuickBombDebuff', desc: 'Explose à la fin du tour.', tours: 1, malus: true },
+  spectral_malus: { nom: 'Tours spectraux', icone: 'buffs/SpectralTricksDebuff', desc: "Subit les dégâts évités si l'équipe rate l'extrait suivant.", tours: 1, malus: true },
+  pacte_malus: { nom: 'Pacte des ténèbres', icone: 'buffs/DarkContractDebuff', desc: 'Plus de dégâts, mais retombe à la fin du pacte si personne ne tombe d\'ici là.', tours: 4, malus: true },
+  // capacités
+  genre: { nom: 'Bonus de genre', icone: 'buffs/MusicBuff', desc: 'Plus de dégâts sur ce genre.', tours: 6 },
+  plongee: { nom: 'Plongée', icone: 'ultimes/HibikiStandard', desc: "Le prochain extrait donne un bonus de genre.", tours: null },
+  infusion_nature: { nom: 'Infusion de la nature', icone: 'buffs/NaturesInfusionBuff', desc: "Attaque en hausse ; la prochaine attaque reçue fait moitié moins de dégâts et consomme le bonus.", tours: 6 },
+  feu_follet: { nom: 'Feu follet', icone: 'buffs/FoxFireBuff', desc: 'Les attaques infligent un malus au hasard.', tours: 4 },
+  assaut_ardent: { nom: 'Assaut ardent', icone: 'buffs/FieryOnslaughtBuff', desc: 'Précision en hausse, les attaques infligent Virus ; une attaque ratée inflige Virus.', tours: 4 },
+  pillage: { nom: 'Pillage', icone: 'buffs/PlunderBuff', desc: 'Si la prochaine attaque touche : des fragments volés.', tours: null },
+  buster: { nom: 'Buster', icone: 'buffs/BusterBuff', desc: 'Se charge pendant le tour des alliés. Subir des dégâts l\'interrompt.', tours: null },
+  bombardement: { nom: 'Bombardement magique', icone: 'buffs/MagicalBombardmentBuff', desc: 'La prochaine attaque touche tous les ennemis, moins fort.', tours: null },
+  point_de_mire: { nom: 'Point de mire', icone: 'ultimes/ShiinaStandard', desc: 'Les attaques prévues visent ce héros.', tours: 1 },
+  encouragements: { nom: 'Encouragements', icone: 'buffs/CheeringBuff', desc: "Les bonnes réponses renforcent un allié au lieu d'attaquer.", tours: 3 },
+  encourage: { nom: 'Encouragé', icone: 'buffs/CheeredBuff', desc: 'Toutes les stats fortement en hausse.', tours: 4 },
+  frappes_martiales: { nom: 'Frappes martiales', icone: 'buffs/MartialStrikesBuff', desc: "Une charge par attaque réussie, chacune ajoute des dégâts. Jusqu'à une attaque ratée.", tours: null },
+  defi: { nom: 'Défi du chevalier', icone: 'ultimes/KyoukoKnight', desc: 'Toutes les nouvelles attaques ennemies visent ce héros.', tours: 3 },
+  malice: { nom: 'Malice de sorcière', icone: 'ultimes/KurikoStandard', desc: 'La prochaine attaque ensorcelle la cible.', tours: null },
+  metamorphose: { nom: 'Métamorphose', icone: 'ultimes/KurikoSorceress', desc: "A pris l'apparence d'un allié.", tours: 1 },
+  rythme: { nom: 'Dans le rythme', icone: 'buffs/InTheRhythmBuff', desc: "Attaque et esquive en hausse, jusqu'à une attaque ratée ou une esquive manquée.", tours: null },
+  deluge: { nom: 'Déluge de tirs', icone: 'ultimes/MarineStandard', desc: 'Attaque et précision en hausse.', tours: 4 },
+  pleine_charge: { nom: 'Pleine charge', icone: 'buffs/FullChargeBuff', desc: 'Prochaine attaque : dégâts doublés, puis Crash.', tours: null },
+  rappel: { nom: 'Rappel', icone: 'buffs/EncoreBuff', desc: 'La prochaine attaque inflige Rappel.', tours: null },
+  maitre_armes: { nom: "Maître d'armes", icone: 'buffs/WeaponMasterBuff', desc: 'Les objets offensifs font deux fois plus d\'effet.', tours: 4 },
+  chat_chanceux: { nom: 'Chance du chat', icone: 'buffs/CatsLuckBuff', desc: 'La prochaine attaque reçue ne fait aucun dégât, mais inflige un malus au hasard.', tours: null },
+  infusion_magique: { nom: 'Infusion magique', icone: 'buffs/MagicalInfusionBuff', desc: "Un bonus au hasard à chaque attaque réussie, jusqu'à une attaque ratée.", tours: null },
+  lapin: { nom: 'Lapin porte-malheur', icone: 'buffs/UnluckyLuckyRabbitBuff', desc: 'Esquive fortement augmentée, mais visé plus souvent.', tours: 4 },
+  frenesie: { nom: 'Frénésie sauvage', icone: 'buffs/NatureFrenzyBuff', desc: 'Attaque fortement augmentée, défense et esquive divisées par deux.', tours: 4 },
+  reconnaissance: { nom: 'Reconnaissance en force', icone: 'ultimes/AsukaStandard', desc: 'Esquive en hausse, les attaques infligent Brèche.', tours: 4 },
+  rage: { nom: 'Rage du dragon', icone: 'buffs/DragonRageBuff', desc: "Quand ce héros est touché, son attaque augmente de 50 %.", tours: 6 },
+  enrage: { nom: 'Enragé', icone: 'buffs/DragonRageBuff', desc: 'Attaque +50 %.', tours: 3 },
+  spectral: { nom: 'Tours spectraux', icone: 'buffs/SpectralTricksBuff', desc: 'Les attaques de ce tour ne font aucun dégât.', tours: 1 },
+  entrave: { nom: 'Entravé', icone: 'buffs/ShieldDebuff', desc: 'Ne peut pas changer de place.', tours: 2, malus: true },
+  cache: { nom: 'Caché', icone: 'buffs/HiddenBuff', desc: 'Impossible à cibler ; la prochaine attaque fait plus de dégâts.', tours: null },
+  vampire: { nom: 'Baiser du vampire', icone: 'buffs/VampiresKissBuff', desc: 'Soigne si la prochaine attaque achève un ennemi.', tours: null },
+  flamme_noire: { nom: 'Frappe de la flamme noire', icone: 'buffs/DarkFlameStrike', desc: 'Prochaine attaque plus forte ; si elle rate, deux malus.', tours: null },
+  pacte: { nom: 'Pacte des ténèbres', icone: 'buffs/DarkContractBuff', desc: "Plus de dégâts, et revient à la vie s'il tombe.", tours: 6 },
+  charme_serpent: { nom: 'Charme du serpent', icone: 'buffs/SnakeCharmBuff', desc: 'Les attaques charment leur cible.', tours: 4 },
+  sprint: { nom: 'Sprinteuse née', icone: 'buffs/NaturalSprinterBuff', desc: 'Attaque et précision en hausse.', tours: 4 },
+  yang: { nom: 'Force du Yang', icone: 'ultimes/YinYanStandard', desc: 'Défense en hausse, attaque en baisse.', tours: null },
+  yin: { nom: 'Force du Yin', icone: 'ultimes/YinYanStandard', desc: 'Attaque en hausse, défense en baisse.', tours: null },
+  // objets
+  etoile_berserker: { nom: 'Étoile du berserker', icone: 'buffs/BerserkerStarBuff', desc: "+20 % de dégâts, jusqu'à une attaque ratée.", tours: null },
+  baton_charge: { nom: 'Bâton de charge', icone: 'buffs/ChargeStaffBuff', desc: 'La prochaine attaque réussie donne un bouclier.', tours: null },
+  echarpe: { nom: 'Écharpe douillette', icone: 'buffs/ComfyScarfBuff', desc: 'Contre le prochain malus commun.', tours: null },
+  orbe_calcul: { nom: 'Orbe de calcul', icone: 'buffs/ComputationOrbBuff', desc: '+20 % de dégâts sous 50 % des PV.', tours: null },
+  dard_frelon: { nom: 'Dard de frelon', icone: 'buffs/HornetStingerBuff', desc: 'Prochaine attaque : coup critique assuré.', tours: null },
+  bouclier_legende: { nom: 'Bouclier de légende', icone: 'buffs/LegendsShieldBuff', desc: 'Un bouclier à la prochaine attaque reçue.', tours: null },
+  epees: { nom: 'Épées de vérité et de lumière', icone: 'buffs/SwordsOfTruthAndLight', desc: 'Prochaine attaque : dégâts doublés.', tours: null },
+  ancetre: { nom: 'Ancêtre', icone: 'objets/Ancestor', desc: 'Toutes les stats en hausse.', tours: 6 },
+  epee_aventurier: { nom: "Épée d'aventurier", icone: 'buffs/FuwagiSword', desc: 'Plus de dégâts.', tours: 5 },
+  bouclier_aventurier: { nom: "Bouclier d'aventurier", icone: 'buffs/FuwagiShield', desc: 'Moins de dégâts subis.', tours: 5 },
+  // ennemis
+  protecteur: { nom: 'Protecteur', icone: 'buffs/ProtectorBuff', desc: 'Les ennemis derrière lui prennent sa défense.', tours: null },
+  protege: { nom: 'Protégé', icone: 'buffs/ProtectedBuff', desc: 'Défense renforcée par le protecteur.', tours: null },
+  energise: { nom: 'Énergisé', icone: 'buffs/AttackBuff', desc: "Attaque en hausse tant que l'énergiseur est debout.", tours: null },
 };
+const RANDOM_BUFFS = ['attaque', 'defense', 'esquive', 'precision'];
+const RANDOM_DEBUFFS = ['attaque_moins', 'defense_moins', 'breche', 'crash', 'virus'];
+
+/* ------------------------------------- Objets ------------------------------------- */
+// Artefacts du Nexus (noms et effets traduits d'AMQ). icone : assets/nexus/objets/<icone>.webp
+// off : objet offensif (renforcé par Maître d'armes).
+const RELICS = {
+  ancestor: { name: 'Ancêtre', icone: 'Ancestor', desc: 'Après avoir été attaqué : toutes les stats en hausse pendant 6 tours.', rare: false },
+  bounty_bracelet: { name: 'Bracelet de prime', icone: 'BountyBracelet', desc: 'Les victoires rapportent plus de fragments (+50 %).', rare: false },
+  cross_shield: { name: 'Croix-bouclier', icone: 'CrossShield', desc: 'Un petit bouclier après chaque changement de place.', rare: false },
+  midas_favor: { name: 'Faveur de Midas', icone: 'MidasFavor', desc: 'Les ateliers et la boutique de Fuwagi coûtent moins de fragments (-30 %).', rare: false },
+  noble_favour: { name: 'Faveur noble', icone: 'NobleFavour', desc: '+150 fragments en le ramassant.', rare: false },
+  wise_wolf_pouch: { name: 'Bourse du loup sage', icone: 'WiseWolfPouch', desc: 'Les ateliers proposent plus d\'objets.', rare: false },
+  berserker_star: { name: 'Étoile du berserker', icone: 'BerserkerStar', desc: "+20 % de dégâts sur toutes les attaques, jusqu'à une attaque ratée.", rare: false, off: true },
+  charge_staff: { name: 'Bâton de charge', icone: 'ChargeStaff', desc: "Deux attaques réussies d'affilée donnent un bouclier.", rare: false },
+  comfy_scarf: { name: 'Écharpe douillette', icone: 'ComfyScarf', desc: 'Contre le premier malus commun reçu à chaque combat.', rare: false },
+  computation_orb: { name: 'Orbe de calcul', icone: 'ComputationOrb', desc: '+20 % de dégâts sous 50 % des PV.', rare: false, off: true },
+  corruption_seal: { name: 'Sceau de corruption', icone: 'CorruptionSeal', desc: '-30 % de dégâts reçus des ennemis qui ont un malus.', rare: false },
+  dark_nights_imitation: { name: 'Imitation du Chevalier noir', icone: 'DarkNightsImitation', desc: 'Un bouclier au début de chaque combat.', rare: false },
+  detective_loupe: { name: 'Loupe de détective', icone: 'DetectiveLoupe', desc: 'La longueur de la réponse s\'affiche pendant l\'extrait.', rare: false },
+  energy_jar: { name: "Bocal d'énergie", icone: 'EnergyJar', desc: 'Un bouclier au début du combat, qui reste d\'un combat à l\'autre.', rare: true },
+  hornet_stinger: { name: 'Dard de frelon', icone: 'HornetStinger', desc: "Deux attaques réussies d'affilée : la deuxième est un coup critique.", rare: false, off: true },
+  legends_shield: { name: 'Bouclier de légende', icone: 'LegendsShield', desc: 'Un bouclier la première fois que tu subis des dégâts à chaque combat.', rare: false },
+  mystery_food: { name: 'Nourriture mystère', icone: 'MysteryFood', desc: 'Quand tu infliges un malus, un autre malus au hasard en plus.', rare: true, off: true },
+  pipe_of_the_golden_fairy: { name: 'Flûte de la fée dorée', icone: 'PipeOfTheGoldenFairy', desc: '+50 % de dégâts sur les ennemis qui ont un malus.', rare: true, off: true },
+  ruler_piece: { name: 'Pièce du souverain', icone: 'RulerPiece', desc: 'Un bonus au hasard à chaque capacité utilisée.', rare: false },
+  sealed_watch: { name: 'Montre scellée', icone: 'SealedWatch', desc: 'Recharge de la capacité : 2 tours de moins.', rare: false },
+  song_euphonium: { name: 'Euphonium du chant', icone: 'SongEuphonium', desc: 'Les ennemis te visent plus souvent.', rare: false },
+  soul_container: { name: "Réceptacle d'âme", icone: 'SoulContainer', desc: 'Revient à la vie avec 50 % des PV en tombant, puis disparaît.', rare: true },
+  spiked_guards: { name: 'Protections à pointes', icone: 'SpikedGuards', desc: "Renvoie une partie des dégâts subis à l'attaquant.", rare: false },
+  stealth_bunny_hat: { name: 'Bonnet du lapin furtif', icone: 'StealthBunnyHat', desc: 'Les ennemis te visent moins souvent.', rare: false },
+  stone_mask: { name: 'Masque de pierre', icone: 'StoneMask', desc: 'Soigne un peu quand tu achèves un ennemi.', rare: false },
+  sugoi_bun: { name: 'Brioche sugoi', icone: 'SugoiBun', desc: 'Soigne un peu à la fin du combat sous 50 % des PV.', rare: false },
+  swords_of_truth_and_light: { name: 'Épées de vérité et de lumière', icone: 'SwordsOfTruthAndLight', desc: "Trois attaques réussies d'affilée : la troisième fait des dégâts doublés.", rare: true, off: true },
+  time_disk: { name: 'Disque du temps', icone: 'TimeDisk', desc: '+5 secondes pendant chaque extrait.', rare: false },
+  unexpected_supporter: { name: 'Supporter inattendu', icone: 'UnexpectedSupporter', desc: 'Un objet de plus au choix après les combats.', rare: false },
+  villains_glasses: { name: 'Lunettes du méchant', icone: 'VillainsGlasses', desc: '+15 % de dégâts par malus sur la cible.', rare: false, off: true },
+};
+// Objets de la boutique de Fuwagi (Traveling Merchant)
+const FUWAGI = [
+  { id: 'epee', nom: "Épée d'aventurier", icone: 'buffs/FuwagiSword', desc: "Plus de dégâts pendant 5 tours pour le héros qui l'utilise." },
+  { id: 'bouclier', nom: "Bouclier d'aventurier", icone: 'buffs/FuwagiShield', desc: 'Moins de dégâts subis pendant 5 tours.' },
+  { id: 'bombe', nom: 'Bombe rapide', icone: 'buffs/FuwagiBomb', desc: "Lancée sur l'ennemi ciblé : explose à la fin du tour." },
+  { id: 'potion', nom: 'Potion de soin', icone: 'buffs/FuwagiHealthPotion', desc: "Soigne 75 PV à l'allié le plus blessé." },
+  { id: 'potion_bouclier', nom: 'Potion de bouclier', icone: 'buffs/FuwagiShieldPotion', desc: "100 de bouclier à l'allié le plus blessé." },
+  { id: 'paix', nom: 'Potion « Fichez-moi la paix »', icone: 'buffs/FuwagiPeacePotion', desc: "Les ennemis ne visent plus l'allié le plus blessé ce tour." },
+  { id: 'phenix', nom: 'Plume de phénix', icone: 'buffs/FuwagiPhoenixFeather', desc: 'Relève un allié KO avec 20 % de ses PV.' },
+];
 
 // Ennemis du donjon du Nexus (AnimeMusicQuiz). img : dossier dans assets/ennemis ou assets/boss.
-//   every : l'ennemi attaque toutes les « every » erreurs de l'équipe (compte à rebours affiché)
-//   trait : protecteur (les ennemis derrière lui prennent -30 % de dégâts), energie (+25 % d'attaque
-//   aux autres ennemis), assassin (vise le héros le plus faible), zone (touche toute l'équipe à 50 %)
+//   hp / atk / def : premier étage, contre une équipe de 4 héros · every : compte à rebours (tours)
+//   trait : protecteur (les ennemis derrière lui prennent sa défense), energie (+25 % de dégâts aux
+//   autres ennemis), assassin (vise le héros le plus faible), zone (touche toute l'équipe à 50 %)
 const ENEMY_TYPES = {
-  assassin: { name: 'Assassin', icon: '🗡️', img: 'assassin', hp: 48, atk: 15, every: 1, trait: 'assassin' },
-  tempete: { name: 'Tempête de bits', icon: '⚡', img: 'tempete-de-bits', hp: 58, atk: 10, every: 1, trait: '' },
-  brute: { name: 'Brute', icon: '🪨', img: 'brute', hp: 90, atk: 20, every: 2, trait: 'protecteur' },
-  lanceur: { name: 'Lanceur de sorts', icon: '🔮', img: 'lanceur-de-sorts', hp: 52, atk: 14, every: 2, trait: 'zone' },
-  energiseur: { name: 'Énergiseur', icon: '🔋', img: 'energiseur', hp: 66, atk: 8, every: 1, trait: 'energie' },
-  noyau: { name: 'Noyau ennemi', icon: '💠', img: 'noyau-ennemi', hp: 120, atk: 17, every: 1, trait: '' },
+  assassin: { name: 'Assassin', icon: '🗡️', img: 'assassin', hp: 287, atk: 16, def: 280, every: 3, trait: 'assassin' },
+  tempete: { name: 'Tempête de bits', icon: '⚡', img: 'tempete-de-bits', hp: 347, atk: 12, def: 300, every: 3, trait: '' },
+  brute: { name: 'Brute', icon: '🪨', img: 'brute', hp: 450, atk: 14, def: 420, every: 4, trait: 'protecteur' },
+  lanceur: { name: 'Lanceur de sorts', icon: '🔮', img: 'lanceur-de-sorts', hp: 297, atk: 12, def: 260, every: 3, trait: 'zone' },
+  energiseur: { name: 'Énergiseur', icon: '🔋', img: 'energiseur', hp: 330, atk: 10, def: 300, every: 3, trait: 'energie' },
+  noyau: { name: 'Noyau ennemi', icon: '💠', img: 'noyau-ennemi', hp: 560, atk: 18, def: 340, every: 3, trait: '' },
 };
+// Boss : attaque propre à chaque étage (le boss du premier étage frappe déjà plus fort)
 const BOSSES = {
-  1: { name: 'Tempête de données', icon: '🌪️', img: 'tempete-de-donnees', hp: 190, atk: 20, every: 1, trait: 'zone-boss' },
-  2: { name: 'Singularité', icon: '🌀', img: 'singularite', hp: 230, atk: 24, every: 1, trait: '' },
-  3: { name: 'Le Créateur', icon: '👁️', img: 'le-createur', hp: 280, atk: 28, every: 1, trait: 'zone-boss' },
+  1: { name: 'Tempête de données', icon: '🌪️', img: 'tempete-de-donnees', hp: 760, atk: 90, def: 340, every: 2, trait: 'zone-boss' },
+  2: { name: 'Singularité', icon: '🌀', img: 'singularite', hp: 820, atk: 270, def: 360, every: 2, trait: '' },
+  3: { name: 'Le Créateur', icon: '👁️', img: 'le-createur', hp: 900, atk: 380, def: 380, every: 2, trait: 'zone-boss' },
 };
+// Attaque des ennemis selon l'étage (AMQ ne la montre pas : le 1er étage est calé sur le coup
+// observé, les suivants sont posés pour que l'équipe puisse tomber)
+const ATK_FLOOR = { 1: 1, 2: 11, 3: 18 };
 const TRAITS = {
-  protecteur: 'Protecteur : les ennemis derrière lui prennent -30 % de dégâts.',
-  energie: 'Énergie : +25 % d\'attaque aux autres ennemis tant qu\'il est debout.',
+  protecteur: 'Protecteur : les ennemis derrière lui prennent sa défense ; il frappe le héros placé devant et l\'entrave.',
+  energie: 'Énergie : +25 % de dégâts aux autres ennemis tant qu\'il est debout.',
   assassin: 'Assassin : vise le héros le plus faible.',
   zone: 'Sort de zone : touche toute l\'équipe, à moitié de sa force.',
   'zone-boss': 'Une attaque sur deux touche toute l\'équipe, à moitié de sa force.',
@@ -88,6 +235,7 @@ const ROOMS = {
   repos: { name: 'Repos', icon: '🔥' },
   tresor: { name: 'Trésor', icon: '🎁' },
   mystere: { name: 'Mystère', icon: '❓' },
+  atelier: { name: 'Atelier', icon: '🛠️' },
   boss: { name: 'Boss', icon: '👑' },
 };
 
@@ -111,8 +259,8 @@ function makeMap(floor, rand) {
     for (let lane = 0; lane < LANES; lane++) {
       let type;
       if (r === 0) type = 'combat';
-      else if (r === ROWS - 2) type = pickW(rand, { repos: 5, combat: 3, tresor: 2 });
-      else type = pickW(rand, { combat: 45, elite: r >= 2 ? 16 : 0, repos: 12, tresor: 10, mystere: 17 });
+      else if (r === ROWS - 2) type = pickW(rand, { repos: 5, combat: 3, tresor: 2, atelier: 2 });
+      else type = pickW(rand, { combat: 43, elite: r >= 2 ? 16 : 0, repos: 10, tresor: 8, mystere: 14, atelier: 9 });
       row.push({ lane, type });
     }
     if (r > 0 && r < ROWS - 2 && !row.some(x => x.type === 'combat')) row[Math.floor(rand() * LANES)].type = 'combat';
@@ -133,11 +281,6 @@ function nextRooms(run) {
 const roomAt = (run, row, lane) => (run.map[row] || []).find(x => x.lane === lane) || null;
 
 /* ------------------------------------ Équipe ------------------------------------ */
-function unlockedHeroes(meta) {
-  const best = (meta && meta.bestFloor) || 1;
-  return Object.keys(HEROES).filter(id => (meta && meta.wins) || best >= HEROES[id].unlock);
-}
-
 /** Personnage d'un article de la garde-robe (« hibiki/standard/rouge » -> « hibiki »). */
 const charOf = key => String(key || '').split('/')[0] || '';
 
@@ -147,27 +290,48 @@ function charTaken(picks, key, except = -1) {
   return !!c && (picks || []).some((p, i) => i !== except && p && charOf(p.key) === c);
 }
 
+/** Stats réelles d'un profil (les arguments d'avant restent acceptés : heroStats(role, profile)). */
+function heroStats(role, profile) {
+  const p = { ...BASE_PROFILE, ...((typeof role === 'object' && role) || profile || {}) };
+  return { ...p, hp: hpOf(p.con) };
+}
+
+/** Recharge de la capacité selon le niveau (comme AMQ : -1 tour au niveau 20, puis au niveau 40). */
+function abilityCooldown(profile, items = []) {
+  const u = profile && profile.ultime;
+  if (!u) return 0;
+  const lv = +profile.level || 1;
+  let cd = (+u.cd || 0) - (lv >= 20 ? 1 : 0) - (lv >= 40 ? 1 : 0);
+  if ((items || []).includes('sealed_watch')) cd -= 2;
+  return Math.max(u.cd ? 1 : 0, cd);
+}
+/** Réglage de capacité selon le niveau : [niveau 1, niveau 20, niveau 40] ou une valeur seule. */
+function byLevel(v, level) {
+  if (!Array.isArray(v)) return v;
+  const lv = +level || 1;
+  return v[lv >= 40 ? 2 : lv >= 20 ? 1 : 0] != null ? v[lv >= 40 ? 2 : lv >= 20 ? 1 : 0] : v[v.length - 1];
+}
+
 /**
  * Un héros de l'équipe.
  *   owner : identifiant du joueur qui le contrôle · player : son pseudo
- *   key : article de la garde-robe (personnage/tenue/coloris) · role : ignoré (plus de classes)
+ *   key : article de la garde-robe (personnage/tenue/coloris)
  *   profile : profil de combat de la tenue (Wardrobe.profile), figé pour toute l'expédition
  */
 function makeHero({ owner = 'moi', player = '', key = '', profile = null } = {}) {
-  const r = 'barde';
   const prof = { ...BASE_PROFILE, ...(profile || {}) };
-  const hp = Math.round(prof.con * HEROES[r].hpMul);
-  return { owner: String(owner), player: String(player || ''), key: String(key || prof.key || ''), role: r, profile: prof, hp, maxHp: hp, ult: 0, guard: 0, boost: 0, ko: false, items: HEROES[r].relics.slice(), native: HEROES[r].relics.slice() };
+  const hp = hpOf(prof.con);
+  return { owner: String(owner), player: String(player || ''), key: String(key || prof.key || ''), role: 'barde', profile: prof, hp, maxHp: hp, shield: 0, buffs: [], cd: 0, streak: 0, ko: false, items: [], native: [], pos: 0 };
 }
 
 /**
  * Nouvelle expédition.
- *   newRun({ party: [{ owner, player, key, role, profile }], seed, room })
+ *   newRun({ party: [{ owner, player, key, profile }], seed, room })
  *   newRun('barde', seed, profile) : un seul héros (forme d'avant les équipes)
  */
 function newRun(a, seed = Date.now(), profile = null) {
   let opts = a;
-  if (typeof a === 'string' || a == null) opts = { party: [{ role: a || 'barde', profile }], seed };
+  if (typeof a === 'string' || a == null) opts = { party: [{ profile }], seed };
   const sd = opts.seed != null ? opts.seed : seed;
   // un personnage ne peut être qu'une fois dans l'équipe (tenues et coloris différents compris)
   const seen = new Set();
@@ -179,8 +343,9 @@ function newRun(a, seed = Date.now(), profile = null) {
     return true;
   }).slice(0, MAX_PARTY).map(makeHero);
   if (!party.length) party.push(makeHero({}));
+  party.forEach((h, i) => { h.pos = i; });
   return {
-    v: 4, seed: sd, room: !!opts.room, party, relics: [],
+    v: 5, seed: sd, room: !!opts.room, party, relics: [], fragments: 0, shop: null,
     floor: 1, map: makeMap(1, xrng(sd)), pos: null, visited: [],
     stats: { defeated: 0, elites: 0, bosses: 0, correct: 0, answered: 0, damage: 0 },
     score: 0, used: [], combat: null, reward: null, event: null,
@@ -188,23 +353,30 @@ function newRun(a, seed = Date.now(), profile = null) {
   };
 }
 
-/** Ancienne sauvegarde (un seul héros, v2) -> équipe d'un héros. Ne touche pas aux sauvegardes v3. */
-function migrate(run) {
-  if (run && Array.isArray(run.party)) {
-    for (const h of run.party) { if (!Array.isArray(h.items)) h.items = []; if (!Array.isArray(h.native)) h.native = []; }
-    return run;
+/**
+ * Sauvegarde d'avant les stats d'AMQ (v < 5) : les héros reprennent le profil de leur tenue
+ * (reprofile(key) -> profil, fourni par la page) en gardant leur part de PV ; les objets d'avant
+ * disparaissent ; un combat en cours est abandonné (la salle compte comme faite).
+ */
+function migrate(run, reprofile = null) {
+  if (!run || typeof run !== 'object') return run;
+  if (run.v >= 5) return run;
+  if (!Array.isArray(run.party)) {
+    // v2 : un seul héros
+    const h = { key: (run.profile && run.profile.key) || '', profile: run.profile, hp: run.hp, maxHp: run.maxHp };
+    run = { ...run, party: [h] };
+    for (const k of ['hero', 'profile', 'hp', 'maxHp', 'ult', 'guard', 'boost', 'log']) delete run[k];
   }
-  if (!run || run.v >= 3) return run;
-  const h = makeHero({ role: run.hero, profile: run.profile });
-  h.items = []; // les atouts de l'ancienne partie restent ceux de l'équipe (run.relics)
-  Object.assign(h, { hp: run.hp, maxHp: run.maxHp, ult: run.ult || 0, guard: run.guard || 0, boost: run.boost || 0, ko: run.hp <= 0 });
-  const out = { ...run, v: 3, room: false, party: [h] };
-  for (const k of ['hero', 'profile', 'hp', 'maxHp', 'ult', 'guard', 'boost', 'log']) delete out[k];
-  if (run.combat && run.combat.enemy) {
-    const e = run.combat.enemy;
-    out.combat = { ...run.combat, enemies: [{ type: 'ancien', name: e.name, icon: e.icon, img: '', kind: e.kind, hp: e.hp, maxHp: e.maxHp, atk: e.atk, every: 1, cd: 1, trait: '' }], turn: 0, target: 0, attacks: 0 };
-    delete out.combat.enemy;
-  }
+  const out = { ...run, v: 5, room: !!run.room, relics: [], combat: null, fragments: 0, shop: null };
+  out.party = run.party.map(old => {
+    const prof = (reprofile && old.key && reprofile(old.key)) || { ...BASE_PROFILE, key: old.key || '' };
+    const h = makeHero({ owner: old.owner || 'moi', player: old.player, key: old.key, profile: prof });
+    const part = old.maxHp ? Math.max(0, Math.min(1, (+old.hp || 0) / old.maxHp)) : 1;
+    h.ko = !!old.ko || part <= 0;
+    h.hp = h.ko ? 0 : Math.max(1, Math.round(h.maxHp * part));
+    return h;
+  });
+  out.party.forEach((h, i) => { h.pos = i; });
   return out;
 }
 
@@ -213,27 +385,77 @@ const aliveEnemies = c => c.enemies.filter(e => e.hp > 0);
 
 // Tirage reproductible pour la n-ième décision de la partie (sauvegarde = même résultat)
 function roll(run) { run.rolls = (run.rolls || 0) + 1; return xrng((run.seed ^ Math.imul(run.rolls, 2654435761)) >>> 0)(); }
+const pick = (run, list) => list[Math.floor(roll(run) * list.length) % list.length];
 
 // Objets : chaque héros porte les siens (3 au plus) jusqu'au boss de l'étage.
-// run.relics : atouts d'équipe des anciennes sauvegardes, toujours valables.
 const heldBy = (run, h, id) => !!h && ((h.items || []).includes(id) || (run.relics || []).includes(id));
-// Un héros debout porte-t-il cet objet ? (effets d'équipe : métronome, indices, seconde chance, joker)
+// Un héros debout porte-t-il cet objet ? (effets d'équipe : disque du temps, loupe)
 const has = (run, id) => (run.relics || []).includes(id) || run.party.some(h => !h.ko && (h.items || []).includes(id));
+
+/* ------------------------------------ Bonus, malus ------------------------------------ */
+const buffOf = (u, id) => (u.buffs || []).find(b => b.id === id) || null;
+const hasBuff = (u, id) => !!buffOf(u, id);
+const debuffCount = u => (u.buffs || []).filter(b => BUFFS[b.id] && BUFFS[b.id].malus).length;
+function removeBuff(u, id) { u.buffs = (u.buffs || []).filter(b => b.id !== id); }
+
+/**
+ * Pose un bonus ou un malus (remplace celui du même nom). opts : { tours, val, src, genre, charges }
+ * Renvoie le bonus posé, ou null s'il est contré (Écharpe douillette).
+ */
+function addBuff(run, u, id, opts = {}) {
+  const def = BUFFS[id];
+  if (!def || !u) return null;
+  // Écharpe douillette : contre le premier malus commun du combat
+  if (def.commun && u.items && hasBuff(u, 'echarpe')) { removeBuff(u, 'echarpe'); return null; }
+  const b = { id, tours: opts.tours !== undefined ? opts.tours : def.tours };
+  for (const k of ['val', 'src', 'genre', 'charges']) if (opts[k] !== undefined) b[k] = opts[k];
+  u.buffs = (u.buffs || []).filter(x => !(x.id === id && (id !== 'genre' || x.genre === b.genre)));
+  u.buffs.push(b);
+  return b;
+}
+/** Malus infligé par un héros (Nourriture mystère : un malus au hasard en plus). */
+function inflict(run, h, target, id, opts = {}) {
+  const b = addBuff(run, target, id, opts);
+  if (b && h && heldBy(run, h, 'mystery_food')) addBuff(run, target, pick(run, RANDOM_DEBUFFS));
+  return b;
+}
+const randomBuff = (run, u, tours = VAL.dureeHasard) => { const id = pick(run, RANDOM_BUFFS); addBuff(run, u, id, { tours }); return id; };
+const randomDebuff = (run, by, u, tours = VAL.dureeMalus) => { const id = pick(run, RANDOM_DEBUFFS); inflict(run, by, u, id, { tours }); return id; };
+
+// Stats effectives d'un héros (bonus et malus d'AMQ, Métamorphose)
+function heroView(run, h) {
+  let p = h.profile;
+  const meta = buffOf(h, 'metamorphose');
+  if (meta && run.party[meta.val]) p = run.party[meta.val].profile;
+  let esq = +p.esq || 0, pre = +p.pre || 0, def = +p.def || 0;
+  if (hasBuff(h, 'esquive')) esq *= VAL.statMul;
+  if (hasBuff(h, 'precision')) pre *= VAL.statMul;
+  if (hasBuff(h, 'deluge') || hasBuff(h, 'sprint') || hasBuff(h, 'assaut_ardent')) pre *= VAL.statMul;
+  if (hasBuff(h, 'reconnaissance')) esq *= VAL.statMul;
+  if (hasBuff(h, 'ancetre') || hasBuff(h, 'encourage')) { esq *= VAL.statMul; pre *= VAL.statMul; }
+  const ry = buffOf(h, 'rythme');
+  if (ry) esq *= 1 + (+ry.val || 0);
+  if (hasBuff(h, 'lapin')) esq *= 2;
+  if (hasBuff(h, 'frenesie')) { esq /= 2; def /= 2; }
+  return { ...p, esq, pre, def };
+}
 
 /* ------------------------------------ Ennemis ------------------------------------ */
 const partyMul = n => 1 + 0.12 * (Math.max(1, n) - 1);
 
 function enemyFrom(base, floor, kind, n) {
-  const scale = (1 + 0.35 * (floor - 1)) * partyMul(n);
+  // les PV relevés dans AMQ valent pour une équipe de 4 avatars : moins de héros, moins de PV
+  const scale = (kind === 'boss' ? 1 : 1 + 0.2 * (floor - 1)) * (partyMul(n) / partyMul(MAX_PARTY));
   const hp = Math.round(base.hp * scale);
-  const atk = base.atk + 4 * (floor - 1);
-  return { type: base.type, name: base.name, icon: base.icon, img: base.img, kind, hp, maxHp: hp, atk, every: base.every, cd: base.every, trait: base.trait || '' };
+  const atk = kind === 'boss' ? base.atk : Math.round(base.atk * (ATK_FLOOR[floor] || ATK_FLOOR[3]));
+  const def = base.def;
+  return { type: base.type, name: base.name, icon: base.icon, img: base.img, kind, hp, maxHp: hp, shield: 0, atk, def, every: base.every, cd: base.every, trait: base.trait || '', buffs: [] };
 }
 
 /** Un ennemi. kind : combat | elite | boss ; r : tirage [0, 1) ; n : taille de l'équipe */
 function makeEnemy(floor, kind, r = 0, n = 1, type = null) {
   if (kind === 'boss') return enemyFrom({ ...BOSSES[floor] || BOSSES[3], type: 'boss' }, floor, 'boss', n);
-  if (kind === 'elite') return enemyFrom({ ...ENEMY_TYPES.noyau, type: 'noyau', hp: ENEMY_TYPES.noyau.hp }, floor, 'elite', n);
+  if (kind === 'elite') return enemyFrom({ ...ENEMY_TYPES.noyau, type: 'noyau' }, floor, 'elite', n);
   const pool = FLOOR_POOL[floor] || FLOOR_POOL[3];
   const t = type || pool[Math.floor(r * pool.length) % pool.length];
   return enemyFrom({ ...ENEMY_TYPES[t], type: t }, floor, 'combat', n);
@@ -257,7 +479,20 @@ function makeEnemies(run, kind) {
     // la brute se met devant
     list.sort((a, b) => (b.trait === 'protecteur') - (a.trait === 'protecteur'));
   }
+  // les comptes à rebours ne partent pas tous ensemble (comme dans le Nexus)
+  list.forEach((e, i) => { e.cd = Math.max(1, e.every - (i % e.every)); });
+  for (const e of list) if (e.trait === 'protecteur') addBuff(run, e, 'protecteur');
   return list;
+}
+
+// Défense d'un ennemi (Protégé : celle du protecteur placé devant lui, si elle est plus forte)
+function enemyDef(c, e) {
+  let def = e.def;
+  const i = c.enemies.indexOf(e);
+  const prot = c.enemies.find((x, j) => j < i && x.hp > 0 && x.trait === 'protecteur');
+  if (prot) def = Math.max(def, prot.def);
+  if (hasBuff(e, 'defense_moins')) def *= 1 - VAL.statBuff;
+  return def;
 }
 
 // Niveau des génériques d'un combat
@@ -270,22 +505,32 @@ function combatLevel(floor, kind, r) {
   return tiers[Math.min(2, i + shift)];
 }
 
-function duration(run) { return BASE_DURATION + (has(run, 'metronome') ? 5 : 0); }
+function duration(run) { return BASE_DURATION + (has(run, 'time_disk') ? 5 : 0); }
+
+const shieldOf = h => Math.round(h.maxHp * VAL.bouclier);
 
 function startCombat(run, kind, ambush = false) {
   const enemies = makeEnemies(run, kind);
-  const first = run.party.findIndex(h => !h.ko);
+  const first = order(run).find(i => !run.party[i].ko);
   run.combat = {
     kind, enemies, level: combatLevel(run.floor, kind, roll(run)),
-    turn: Math.max(0, first), target: 0, streak: 0, secondUsed: false, jokerUsed: false, turns: 0, attacks: 0, ambush,
+    turn: first == null ? 0 : first, target: 0, turns: 0, attacks: 0, ambush, reveal: [], moves: [], fuwagi: null,
   };
   // embuscade : les ennemis frappent plus tôt
   if (ambush) for (const e of enemies) e.cd = 1;
+  for (const h of alive(run)) {
+    h.streak = 0;
+    // objets de début de combat
+    if (heldBy(run, h, 'comfy_scarf')) addBuff(run, h, 'echarpe');
+    if (heldBy(run, h, 'legends_shield')) addBuff(run, h, 'bouclier_legende');
+    if (heldBy(run, h, 'dark_nights_imitation')) h.shield = Math.max(h.shield || 0, shieldOf(h));
+    if (heldBy(run, h, 'energy_jar') && !h.jar) { h.shield = (h.shield || 0) + shieldOf(h); h.jar = true; }
+  }
 }
 
 /** Entrer dans une salle. Renvoie le type de la salle. */
 function enter(run, row, lane) {
-  if (run.over || run.combat || run.reward || run.event) return null;
+  if (run.over || run.combat || run.reward || run.event || run.shop) return null;
   const ok = nextRooms(run).some(x => x.row === row && x.lane === lane);
   if (!ok) return null;
   const room = roomAt(run, row, lane);
@@ -301,6 +546,8 @@ function enter(run, row, lane) {
     run.reward = { from: 'tresor', relics: relicChoices(run, false), heal: 0 };
   } else if (room.type === 'mystere') {
     mystery(run, r);
+  } else if (room.type === 'atelier') {
+    openShop(run);
   }
   return room.type;
 }
@@ -325,6 +572,7 @@ function healParty(run, part, revive = false) {
 
 function relicChoices(run, rareFirst, n = 3) {
   const free = Object.keys(RELICS).filter(id => !has(run, id));
+  if (has(run, 'unexpected_supporter')) n++;
   const out = [];
   const pool = free.slice();
   while (out.length < n && pool.length) {
@@ -338,19 +586,59 @@ function relicChoices(run, rareFirst, n = 3) {
 }
 
 function mystery(run, r) {
-  if (r < 0.3) {
+  if (r < 0.15) {
+    const n = gainFragments(run, VAL.fragments.mystere);
+    run.event = { kind: 'mystere', text: `Une bourse oubliée sous un siège : +${n} fragments.` };
+  } else if (r < 0.3) {
     let total = 0;
-    for (const h of alive(run)) { const b = h.hp; h.hp = Math.min(h.maxHp, h.hp + 15); total += h.hp - b; }
+    for (const h of alive(run)) { const b = h.hp; h.hp = Math.min(h.maxHp, h.hp + 75); total += h.hp - b; }
     run.event = { kind: 'mystere', text: `Une fan tend des boissons énergisantes à l'équipe : +${total} PV.` };
   } else if (r < 0.55) {
     run.reward = { from: 'mystere', relics: relicChoices(run, false, 2), heal: 0, text: 'Un coffre oublié dans les coulisses !' };
   } else if (r < 0.8) {
     startCombat(run, 'combat', true);
   } else {
-    for (const h of alive(run)) h.hp = Math.max(1, h.hp - 10);
-    run.reward = { from: 'mystere', relics: relicChoices(run, true, 2), heal: 0, text: 'Un pacte étrange : -10 PV pour chaque héros contre un atout rare.' };
+    for (const h of alive(run)) h.hp = Math.max(1, h.hp - Math.round(h.maxHp * 0.1));
+    run.reward = { from: 'mystere', relics: relicChoices(run, true, 2), heal: 0, text: 'Un pacte étrange : -10 % de PV pour chaque héros contre un objet rare.' };
   }
 }
+
+/* --------------------------------- Places dans l'équipe --------------------------------- */
+// Comme dans le Nexus, l'équipe est en file : place 0 devant. Les tours suivent les places, et un
+// héros peut échanger sa place avec un voisin (l'échange se fait à la fin du tour).
+const posOf = (run, i) => { const h = run.party[i]; return h && h.pos != null ? h.pos : i; };
+/** Rangs des héros dans l'ordre de leurs places (devant d'abord). */
+const order = run => run.party.map((h, i) => i).sort((a, b) => posOf(run, a) - posOf(run, b));
+
+// Échange immédiat de deux héros ; Croix-bouclier : un petit bouclier à ceux qui bougent
+function swapNow(run, i, j) {
+  const a = run.party[i], b = run.party[j];
+  if (!a || !b || i === j) return false;
+  if (a.pos == null || b.pos == null) run.party.forEach((h, k) => { if (h.pos == null) h.pos = k; });
+  [a.pos, b.pos] = [b.pos, a.pos];
+  for (const h of [a, b]) if (!h.ko && heldBy(run, h, 'cross_shield')) h.shield = (h.shield || 0) + Math.round(shieldOf(h) / 2);
+  return true;
+}
+
+/**
+ * Demande d'échange de place (en combat) : le héros i avec son voisin (dir -1 devant, +1 derrière).
+ * L'échange se fait à la fin du tour, comme dans le Nexus. Entravé : impossible.
+ */
+function requestMove(run, i, dir) {
+  const c = run.combat;
+  const h = run.party[i];
+  if (!c || !h || h.ko || hasBuff(h, 'entrave')) return false;
+  const ord = order(run);
+  const k = ord.indexOf(i) + (dir < 0 ? -1 : 1);
+  if (k < 0 || k >= ord.length) return false;
+  const j = ord[k];
+  if (hasBuff(run.party[j], 'entrave')) return false;
+  c.moves = (c.moves || []).filter(m => m.a !== i && m.b !== i && m.a !== j && m.b !== j);
+  c.moves.push({ a: i, b: j });
+  return true;
+}
+/** Annuler un échange demandé. */
+function cancelMove(run, i) { const c = run.combat; if (!c || !c.moves) return false; const n = c.moves.length; c.moves = c.moves.filter(m => m.a !== i && m.b !== i); return c.moves.length !== n; }
 
 /** Héros dont c'est le tour (null hors combat). */
 function activeHero(run) {
@@ -371,9 +659,11 @@ function setTarget(run, i) {
 function nextTurn(run) {
   const c = run.combat;
   if (!c) return;
-  const n = run.party.length;
+  const ord = order(run);
+  const n = ord.length;
+  const at = Math.max(0, ord.indexOf(c.turn));
   for (let k = 1; k <= n; k++) {
-    const i = (c.turn + k) % n;
+    const i = ord[(at + k) % n];
     if (!run.party[i].ko) { c.turn = i; return; }
   }
 }
@@ -384,169 +674,611 @@ function fixTarget(c) {
   c.target = Math.max(0, i);
 }
 
-const charge = (h, n) => { if (h.profile && h.profile.ultime) h.ult = Math.min(ULT_MAX, (h.ult || 0) + n); };
+/* ------------------------------------- Attaques ------------------------------------- */
+// Héros qui tombe : Réceptacle d'âme, puis Pacte des ténèbres
+function knockOut(run, h, out) {
+  if (h.hp > 0) return;
+  if ((h.items || []).includes('soul_container')) {
+    h.items = h.items.filter(x => x !== 'soul_container');
+    h.hp = Math.round(h.maxHp * 0.5);
+    if (out) out.revived = true;
+    return;
+  }
+  if (hasBuff(h, 'pacte')) {
+    removeBuff(h, 'pacte');
+    h.hp = Math.round(h.maxHp * 0.5);
+    addBuff(run, h, 'pacte_malus');
+    if (out) out.revived = true;
+    return;
+  }
+  h.ko = true;
+  h.buffs = [];
+  h.shield = 0;
+  if (out) out.ko = true;
+  someoneDied(run);
+}
+// Un personnage tombe : le malus du Pacte des ténèbres s'efface
+function someoneDied(run) { for (const h of run.party) removeBuff(h, 'pacte_malus'); }
+
+// Dégâts reçus par un héros, après bouclier ; renvoie ce qui a touché les PV
+function hurtHero(run, h, dmg) {
+  let left = dmg;
+  if (h.shield > 0) { const s = Math.min(h.shield, left); h.shield -= s; left -= s; }
+  h.hp = Math.max(0, h.hp - left);
+  return left;
+}
 
 // Cible d'une attaque ennemie
 function enemyTarget(run, e) {
-  const team = run.party.map((h, i) => ({ h, i })).filter(x => !x.h.ko);
+  const team = run.party.map((h, i) => ({ h, i })).filter(x => !x.h.ko && !hasBuff(x.h, 'cache') && !(run.combat.peace === x.i));
   if (!team.length) return -1;
-  // provocation (ultime) : le héros attire les prochaines attaques, même celles de l'assassin
-  const taunt = team.find(x => x.h.taunt > 0);
-  if (taunt) { taunt.h.taunt--; return taunt.i; }
+  // Charmé : vise celui qui l'a charmé · Défi du chevalier, Point de mire : vise le héros
+  const ch = buffOf(e, 'charme');
+  if (ch && team.some(x => x.i === ch.src)) return ch.src;
+  if (e.forced != null && team.some(x => x.i === e.forced)) { const f = e.forced; e.forced = null; return f; }
+  const knight = team.find(x => hasBuff(x.h, 'defi'));
+  if (knight) return knight.i;
   if (e.trait === 'assassin') return team.reduce((a, b) => (b.h.hp / b.h.maxHp < a.h.hp / a.h.maxHp ? b : a)).i;
-  if (e.trait === 'protecteur') return team[0].i;
-  return team[Math.min(team.length - 1, Math.floor(roll(run) * team.length))].i;
+  // la brute frappe le héros placé devant
+  if (e.trait === 'protecteur') return team.reduce((a, b) => (posOf(run, b.i) < posOf(run, a.i) ? b : a)).i;
+  // tirage pondéré : Ciblé, Lapin porte-malheur, Euphonium plus souvent ; Bonnet du lapin moins souvent
+  const w = team.map(({ h }) => {
+    let x = 1;
+    if (hasBuff(h, 'cible') || hasBuff(h, 'lapin')) x *= VAL.cible;
+    if (heldBy(run, h, 'song_euphonium')) x *= 2;
+    if (heldBy(run, h, 'stealth_bunny_hat')) x *= 0.5;
+    return x;
+  });
+  let r = roll(run) * w.reduce((a, b) => a + b, 0);
+  for (let k = 0; k < team.length; k++) { r -= w[k]; if (r < 0) return team[k].i; }
+  return team[team.length - 1].i;
 }
 
-// Dégâts d'un ennemi sur un héros
-function hitHero(run, e, hi, mul, res, energized) {
+// Une attaque ennemie sur un héros (formule d'AMQ)
+function hitHero(run, e, hi, zoneMul, tags, energized) {
+  const c = run.combat;
   const h = run.party[hi];
-  const p = h.profile;
-  const hit = { enemy: run.combat.enemies.indexOf(e), hero: hi, taken: 0, dodged: false, guarded: false, weak: [], ko: false };
-  if (h.guard > 0) { h.guard--; hit.guarded = true; return hit; }
-  if (p.rap > 0 && roll(run) < p.rap / 100) { hit.dodged = true; return hit; }
-  let t = e.atk * mul * (energized ? 1.25 : 1);
-  hit.weak = hits(p.faibles, res.genres);
-  if (hit.weak.length) t *= WEAK;
-  if (heldBy(run, h, 'bouclier')) t *= 0.7;
-  if (p.def > 0) t *= 1 - Math.min(80, p.def) / 100;
-  hit.taken = Math.max(1, Math.round(t));
-  charge(h, ULT_GAIN.hurt);
-  h.hp = Math.max(0, h.hp - hit.taken);
-  if (h.hp <= 0) { h.ko = true; hit.ko = true; h.ult = 0; h.guard = 0; h.boost = 0; }
+  const v = heroView(run, h);
+  const hit = { enemy: c.enemies.indexOf(e), hero: hi, taken: 0, dodged: false, guarded: false, shielded: 0, weak: [], ko: false, buff: null, debuff: null };
+  // Neuf vies : aucun dégât, mais un malus au hasard
+  if (hasBuff(h, 'chat_chanceux')) { removeBuff(h, 'chat_chanceux'); hit.guarded = true; hit.debuff = randomDebuff(run, null, h); return hit; }
+  hit.weak = hits(v.faibles, tags);
+  let dmg = baseDamage(e.atk, v.def, roll(run), hit.weak.length);
+  let flat = 1;
+  if (energized) flat += 0.25;
+  if (hasBuff(e, 'attaque_moins')) flat -= VAL.statBuff;
+  if (hasBuff(e, 'charme')) flat -= 0.3;
+  if (hasBuff(h, 'defense') || hasBuff(h, 'ancetre') || hasBuff(h, 'encourage') || hasBuff(h, 'bouclier_aventurier')) flat -= VAL.statBuff;
+  if (hasBuff(h, 'defense_moins')) flat += VAL.statBuff;
+  if (hasBuff(h, 'yang')) flat -= 0.25;
+  if (hasBuff(h, 'yin')) flat += 0.25;
+  if (heldBy(run, h, 'corruption_seal') && debuffCount(e) > 0) flat -= 0.3;
+  if (hasBuff(h, 'breche')) { flat += 0.5; removeBuff(h, 'breche'); }
+  if (hasBuff(h, 'infusion_nature')) { flat -= 0.5; removeBuff(h, 'infusion_nature'); }
+  dmg *= Math.max(0, flat) * zoneMul * 0.9;
+  // esquive : moitié des dégâts et un bonus au hasard (Dans le rythme s'arrête si l'esquive rate)
+  if (roll(run) < dodgeChance(v.esq)) { hit.dodged = true; dmg *= 0.5; hit.buff = randomBuff(run, h); } else removeBuff(h, 'rythme');
+  dmg = Math.round(dmg);
+  // Tours spectraux : rien maintenant, la note arrive au prochain extrait raté
+  if (hasBuff(h, 'spectral')) {
+    const sp = buffOf(h, 'spectral_malus');
+    addBuff(run, h, 'spectral_malus', { val: (sp ? +sp.val || 0 : 0) + dmg, tours: 2 });
+    hit.guarded = true;
+    return hit;
+  }
+  const before = h.shield || 0;
+  hit.taken = dmg;
+  const real = hurtHero(run, h, dmg);
+  hit.shielded = Math.min(before, dmg);
+  // Bouclier de légende : un bouclier à la première attaque reçue du combat
+  if (dmg > 0 && hasBuff(h, 'bouclier_legende')) { removeBuff(h, 'bouclier_legende'); h.shield = (h.shield || 0) + shieldOf(h); }
+  if (real > 0) removeBuff(h, 'buster');
+  if (dmg > 0) {
+    if (hasBuff(h, 'rage')) addBuff(run, h, 'enrage');
+    if (heldBy(run, h, 'ancestor')) addBuff(run, h, 'ancetre');
+    if (hasBuff(h, 'expose')) hit.debuff = randomDebuff(run, null, h);
+    if (heldBy(run, h, 'spiked_guards')) e.hp = Math.max(1, e.hp - Math.round(dmg * 0.2));
+    // la brute plaque sa cible : elle ne peut plus changer de place un moment
+    if (e.trait === 'protecteur') addBuff(run, h, 'entrave');
+  }
+  knockOut(run, h, hit);
   return hit;
 }
 
+// Dégâts d'une attaque de héros sur un ennemi (formule d'AMQ)
+function heroDamage(run, h, e, tags, extra = {}) {
+  const c = run.combat;
+  const v = heroView(run, h);
+  const strong = hits(v.forts, tags);
+  // bonus de genre (Plongée) : ces genres comptent en plus
+  const gb = (h.buffs || []).filter(b => b.id === 'genre' && tags.includes(b.genre)).map(b => b.genre);
+  const genres = strong.length + gb.length;
+  let dmg = baseDamage(v.atk, enemyDef(c, e), roll(run), genres);
+  const off = hasBuff(h, 'maitre_armes') ? 2 : 1; // Maître d'armes : objets offensifs ×2
+  let flat = 1;
+  if (hasBuff(h, 'attaque') || hasBuff(h, 'ancetre') || hasBuff(h, 'deluge') || hasBuff(h, 'sprint') || hasBuff(h, 'epee_aventurier')) flat += VAL.statBuff;
+  if (hasBuff(h, 'encourage')) flat += 0.5;
+  if (hasBuff(h, 'attaque_moins')) flat -= VAL.statBuff;
+  if (hasBuff(h, 'infusion_nature')) flat += VAL.statBuff;
+  if (hasBuff(h, 'enrage')) flat += 0.5;
+  if (hasBuff(h, 'yin')) flat += 0.25;
+  if (hasBuff(h, 'yang')) flat -= 0.25;
+  if (hasBuff(h, 'pacte') || hasBuff(h, 'pacte_malus')) flat += 0.3;
+  const fr = buffOf(h, 'frenesie'); if (fr) flat += +fr.val || 0.4;
+  const ry = buffOf(h, 'rythme'); if (ry) flat += +ry.val || 0;
+  const ms = buffOf(h, 'frappes_martiales'); if (ms) flat += (+ms.val || 0) * (+ms.charges || 0);
+  const bu = buffOf(h, 'buster'); if (bu) flat += (+bu.val || 0) * (+bu.charges || 0);
+  if (hasBuff(h, 'flamme_noire')) flat += 0.5;
+  if (hasBuff(h, 'cache')) flat += 0.5;
+  if (heldBy(run, h, 'berserker_star') && h.streak > 1) flat += 0.2 * off;
+  if (heldBy(run, h, 'computation_orb') && h.hp < h.maxHp / 2) flat += 0.2 * off;
+  if (heldBy(run, h, 'pipe_of_the_golden_fairy') && debuffCount(e) > 0) flat += 0.5 * off;
+  if (heldBy(run, h, 'villains_glasses')) flat += 0.15 * debuffCount(e) * off;
+  if (hasBuff(e, 'breche')) { flat += 0.5; removeBuff(e, 'breche'); }
+  let mul = Math.max(0, flat);
+  if (hasBuff(h, 'pleine_charge') || hasBuff(h, 'epees')) mul *= 2;
+  if (hasBuff(e, 'prison')) mul *= 0.1;          // Prison de glace : 90 % de dégâts en moins
+  if (extra.zone) mul *= extra.zone;            // Bombardement magique
+  // critique : Précision, ou assuré (Dard de frelon, Rappel)
+  const enc = buffOf(e, 'rappel_malus');
+  const sure = hasBuff(h, 'dard_frelon') || (enc && enc.src === run.party.indexOf(h));
+  const crit = sure || roll(run) < critChance(v.pre);
+  if (enc && enc.src === run.party.indexOf(h)) removeBuff(e, 'rappel_malus');
+  if (crit) mul *= 1.5;
+  return { dealt: Math.max(0, Math.round(dmg * mul)), crit, strong: strong.concat(gb) };
+}
+
+// Effets « à chaque attaque » des capacités et objets, sur la cible touchée
+function onHitEffects(run, h, hi, e) {
+  if (hasBuff(h, 'feu_follet')) randomDebuff(run, h, e);
+  if (hasBuff(h, 'assaut_ardent')) inflict(run, h, e, 'virus');
+  if (hasBuff(h, 'reconnaissance')) inflict(run, h, e, 'breche');
+  if (hasBuff(h, 'charme_serpent')) inflict(run, h, e, 'charme', { src: hi });
+  if (hasBuff(h, 'malice')) { removeBuff(h, 'malice'); inflict(run, h, e, 'ensorcele'); }
+  if (hasBuff(h, 'rappel')) { removeBuff(h, 'rappel'); inflict(run, h, e, 'rappel_malus', { src: hi }); }
+}
+
 /**
- * Résultat d'un extrait en combat.
- *   res : { ok, ms, level, type: 'OP'|'ED', joker, genres, finders (nombre de joueurs qui ont trouvé) }
- * Renvoie { actor, target, dealt, crit, strong, boosted, killed, heal, assist, joker, saved,
- *           attacks: [{ enemy, hero, taken, dodged, guarded, weak, ko }], win, dead }.
+ * Résultat d'un extrait en combat (règles du Nexus d'AMQ).
+ *   res : { ok, genres, season }   (ms, level, type, finders : acceptés, sans effet : pas de bonus de vitesse dans le Nexus)
+ * Renvoie { actor, target, dealt, crit, strong, killed, heal, hits: [{ enemy, dealt, crit, killed }],
+ *           cheer, attacks: [{ enemy, hero, taken, dodged, guarded, shielded, weak, ko, buff, debuff }],
+ *           ticks: [{ hero | enemy, dmg, buff }], win, dead }.
  */
 function resolveTurn(run, res) {
   const c = run.combat;
   if (!c || run.over) return null;
   fixTarget(c);
+  const tags = [...(res.genres || []), ...(res.season ? [res.season] : [])];
   const actorIdx = run.party.indexOf(activeHero(run));
   const h = run.party[actorIdx];
-  const p = h.profile;
-  const role = HEROES[h.role] || HEROES.barde;
-  const out = { actor: actorIdx, target: c.target, dealt: 0, crit: false, strong: [], weak: [], boosted: false, killed: false, heal: 0, assist: 0, joker: false, saved: false, attacks: [], win: false, dead: false };
+  const out = { actor: actorIdx, target: c.target, dealt: 0, crit: false, strong: [], weak: [], killed: false, heal: 0, hits: [], cheer: -1, attacks: [], ticks: [], win: false, dead: false, crashed: false };
   c.turns++;
   run.stats.answered++;
-  if (res.joker && has(run, 'joker') && !c.jokerUsed) {
-    c.jokerUsed = true;
-    out.joker = true;
-    c.streak = 0;
-    nextTurn(run);
-    return out;
+  applyDive(run, res.genres);
+
+  // début du tour : Virus, Ensorcelé, Tours spectraux ratés
+  for (const u of [...alive(run), ...aliveEnemies(c)]) {
+    const isHero = run.party.includes(u);
+    const ens = buffOf(u, 'ensorcele');
+    if (ens) addBuff(run, u, pick(run, ['crash', 'virus', 'breche']), { tours: 1 });
+    if (hasBuff(u, 'virus')) {
+      const d = Math.max(1, Math.round(u.maxHp * VAL.virus));
+      u.hp = Math.max(0, u.hp - d);
+      out.ticks.push({ [isHero ? 'hero' : 'enemy']: isHero ? run.party.indexOf(u) : c.enemies.indexOf(u), dmg: d, buff: 'virus' });
+      if (isHero) knockOut(run, u, null);
+    }
   }
-  if (res.ok) {
-    const e = c.enemies[c.target];
-    const dur = duration(run) * 1000;
-    const left = Math.max(0, Math.min(1, 1 - (res.ms || 0) / dur));
-    let d = p.atk * ({ facile: 1, moyen: 1.3, difficile: 1.6 }[res.level] || 1.3) * (1 + 0.5 * left) * role.dmg;
-    out.strong = hits(p.forts, res.genres);
-    if (out.strong.length) d *= STRONG;
-    if (p.pre > 0 && roll(run) < p.pre / 100) { d *= CRIT; out.crit = true; }
-    if (heldBy(run, h, 'melomane')) d *= 1.25;
-    if (heldBy(run, h, 'echo') && res.type === 'ED') d *= 1.5;
-    if (heldBy(run, h, 'combo')) d *= 1 + 0.15 * c.streak;
-    if (heldBy(run, h, 'eclair') && (res.ms || 0) < 4000) { d *= 2; out.crit = true; }
-    out.assist = Math.max(0, Math.min(MAX_PARTY, +res.finders || 1) - 1);
-    if (out.assist) d *= 1 + ASSIST * out.assist;
-    if (h.boost) { d *= h.boost; h.boost = 0; out.boosted = true; }
-    // protégé par une brute placée devant lui
-    const guardIdx = c.enemies.findIndex((x, i) => i < c.target && x.hp > 0 && x.trait === 'protecteur');
-    if (guardIdx >= 0) { d *= 0.7; out.protectedBy = guardIdx; }
-    out.dealt = Math.max(1, Math.round(d));
-    charge(h, ULT_GAIN.correct + (left >= 0.5 ? ULT_GAIN.fast : 0) + (out.strong.length ? ULT_GAIN.strong : 0));
-    for (const o of alive(run)) if (o !== h) charge(o, ULT_GAIN.team);
-    c.streak++;
-    e.hp = Math.max(0, e.hp - out.dealt);
-    run.stats.correct++;
-    run.stats.damage += out.dealt;
-    run.score += out.dealt;
-    if (heldBy(run, h, 'vampire')) { const b = h.hp; h.hp = Math.min(h.maxHp, h.hp + 6); out.heal = h.hp - b; }
-    if (e.hp <= 0) out.killed = true;
-    if (!aliveEnemies(c).length) { out.win = true; win(run); return out; }
-    fixTarget(c);
-    nextTurn(run);
-    return out;
+  if (!res.ok) {
+    for (const u of alive(run)) {
+      const sp = buffOf(u, 'spectral_malus');
+      if (sp && !hasBuff(u, 'spectral')) { removeBuff(u, 'spectral_malus'); const d = hurtHero(run, u, +sp.val || 0); out.ticks.push({ hero: run.party.indexOf(u), dmg: d, buff: 'spectral_malus' }); knockOut(run, u, null); }
+    }
   }
-  // personne n'a trouvé : les comptes à rebours baissent, ceux à zéro attaquent
-  c.streak = 0;
-  out.weak = hits(p.faibles, res.genres);
-  if (has(run, 'seconde') && !c.secondUsed) { c.secondUsed = true; out.saved = true; nextTurn(run); return out; }
+  if (!alive(run).length) return endDead(run, out);
+  if (!aliveEnemies(c).length) { out.win = true; win(run); return out; }
+
+  // le héros dont c'est le tour
+  if (!h.ko && res.ok) {
+    if (hasBuff(h, 'crash')) { removeBuff(h, 'crash'); out.crashed = true; }
+    else if (hasBuff(h, 'encouragements')) {
+      // Encouragements : la bonne réponse renforce l'allié choisi au lieu d'attaquer
+      const t = run.party[buffOf(h, 'encouragements').val];
+      if (t && !t.ko) { addBuff(run, t, 'encourage'); out.cheer = run.party.indexOf(t); }
+    } else {
+      h.streak = (h.streak || 0) + 1;
+      const bomb = buffOf(h, 'bombardement');
+      const targets = bomb ? aliveEnemies(c) : [c.enemies[c.target]];
+      for (const e of targets) {
+        const r = heroDamage(run, h, e, tags, bomb ? { zone: +bomb.val || 0.4 } : {});
+        // Hornet Stinger / Épées : préparés pour la prochaine attaque
+        e.hp = Math.max(0, e.hp - r.dealt);
+        onHitEffects(run, h, actorIdx, e);
+        if (r.crit) out.debuff = randomDebuff(run, h, e); // critique : un malus au hasard
+        const killed = e.hp <= 0;
+        if (killed) { e.buffs = []; someoneDied(run); }
+        out.hits.push({ enemy: c.enemies.indexOf(e), dealt: r.dealt, crit: r.crit, killed });
+        out.dealt += r.dealt;
+        out.crit = out.crit || r.crit;
+        out.strong = r.strong;
+        if (killed) out.killed = true;
+      }
+      // effets consommés par l'attaque
+      for (const id of ['bombardement', 'pleine_charge', 'epees', 'dard_frelon', 'flamme_noire', 'cache', 'buster']) removeBuff(h, id);
+      if (hasBuff(h, 'pillage')) { removeBuff(h, 'pillage'); run.fragments = (run.fragments || 0) + VAL.fragments.pillage; out.plunder = VAL.fragments.pillage; }
+      if (hasBuff(h, 'vampire')) { removeBuff(h, 'vampire'); if (out.killed) { const b = h.hp; h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.25)); out.heal += h.hp - b; } }
+      const fm = buffOf(h, 'frappes_martiales'); if (fm) fm.charges = (+fm.charges || 0) + 1;
+      if (hasBuff(h, 'infusion_magique')) out.buff = randomBuff(run, h);
+      if (out.killed && heldBy(run, h, 'stone_mask')) { const b = h.hp; h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.1)); out.heal += h.hp - b; }
+      // objets d'attaques d'affilée (préparent la suivante)
+      if (heldBy(run, h, 'charge_staff') && h.streak % 2 === 0) h.shield = (h.shield || 0) + shieldOf(h);
+      if (heldBy(run, h, 'hornet_stinger') && h.streak % 2 === 1) addBuff(run, h, 'dard_frelon');
+      if (heldBy(run, h, 'swords_of_truth_and_light') && h.streak % 3 === 2) addBuff(run, h, 'epees');
+      run.stats.correct++;
+      run.stats.damage += out.dealt;
+      run.score += out.dealt;
+    }
+  } else if (!h.ko) {
+    // attaque ratée : la série s'arrête, et ce qui dure « jusqu'à une attaque ratée » aussi
+    h.streak = 0;
+    for (const id of ['rythme', 'frappes_martiales', 'infusion_magique']) removeBuff(h, id);
+    if (hasBuff(h, 'assaut_ardent')) addBuff(run, h, 'virus');
+    if (hasBuff(h, 'flamme_noire')) { removeBuff(h, 'flamme_noire'); randomDebuff(run, null, h); randomDebuff(run, null, h); }
+    if (hasBuff(h, 'pillage')) removeBuff(h, 'pillage');
+  }
+  out.weak = hits(h.profile.faibles, tags);
+  // Buster : se charge pendant le tour des alliés
+  for (const x of alive(run)) { const b = buffOf(x, 'buster'); if (b && x !== h) b.charges = (+b.charges || 0) + 1; }
+
+  // les ennemis : compte à rebours, attaque à zéro
   const energized = c.enemies.some(x => x.hp > 0 && x.trait === 'energie');
   for (const e of c.enemies) {
     if (e.hp <= 0) continue;
+    if (energized && e.trait !== 'energie') addBuff(run, e, 'energise'); else removeBuff(e, 'energise');
     e.cd--;
     if (e.cd > 0) continue;
     e.cd = e.every;
-    // étourdi (ultime) : il perd cette attaque
-    if (e.stun > 0) { e.stun--; out.attacks.push({ enemy: c.enemies.indexOf(e), hero: -1, taken: 0, stunned: true, dodged: false, guarded: false, weak: [], ko: false }); continue; }
+    // Prison de glace, Crash : il perd cette attaque
+    if (hasBuff(e, 'prison') || hasBuff(e, 'crash')) {
+      removeBuff(e, 'crash');
+      out.attacks.push({ enemy: c.enemies.indexOf(e), hero: -1, taken: 0, stunned: true, dodged: false, guarded: false, weak: [], ko: false });
+      continue;
+    }
     c.attacks++;
     const boost = energized && e.trait !== 'energie';
     const zone = e.trait === 'zone' || (e.trait === 'zone-boss' && c.attacks % 2 === 0);
     if (zone) {
-      for (const hi of run.party.map((x, i) => i).filter(i => !run.party[i].ko)) out.attacks.push(hitHero(run, e, hi, 0.5, res, boost));
+      for (const hi of run.party.map((x, i) => i).filter(i => !run.party[i].ko && !hasBuff(run.party[i], 'cache'))) out.attacks.push(hitHero(run, e, hi, 0.5, tags, boost));
     } else {
       const hi = enemyTarget(run, e);
-      if (hi >= 0) out.attacks.push(hitHero(run, e, hi, 1, res, boost));
+      if (hi >= 0) out.attacks.push(hitHero(run, e, hi, 1, tags, boost));
     }
     if (!alive(run).length) break;
   }
-  if (!alive(run).length) { out.dead = true; run.over = true; run.won = false; run.combat = null; return out; }
+  // bombes de Fuwagi : explosent à la fin du tour
+  for (const e of aliveEnemies(c)) if (hasBuff(e, 'bombe')) { removeBuff(e, 'bombe'); e.hp = Math.max(0, e.hp - 100); out.ticks.push({ enemy: c.enemies.indexOf(e), dmg: 100, buff: 'bombe' }); }
+  // Pleine charge : Crash à la fin du tour où elle a servi
+  if (out.hits.length && h.pleineCharge) { h.pleineCharge = false; addBuff(run, h, 'crash'); }
+  if (!alive(run).length) return endDead(run, out);
+  endOfTurn(run);
+  if (!aliveEnemies(c).length) { out.win = true; win(run); return out; }
+  fixTarget(c);
   nextTurn(run);
   return out;
 }
 
-/** Ultime prêt pour ce héros ? (jauge pleine, en combat) */
-function canUlt(run, i = 0) {
-  const h = run.party[i];
-  return !!(h && !h.ko && h.profile.ultime && run.combat && !run.over && (h.ult || 0) >= ULT_MAX);
+function endDead(run, out) { out.dead = true; run.over = true; run.won = false; run.combat = null; return out; }
+
+// Fin du tour : durées des bonus et malus, recharges des capacités, Pacte des ténèbres
+function endOfTurn(run) {
+  const c = run.combat;
+  c.peace = null;
+  // échanges de place demandés pendant le tour
+  for (const m of c.moves || []) {
+    const a = run.party[m.a], b = run.party[m.b];
+    if (a && b && !hasBuff(a, 'entrave') && !hasBuff(b, 'entrave')) swapNow(run, m.a, m.b);
+  }
+  c.moves = [];
+  for (const u of [...run.party, ...c.enemies]) {
+    const keep = [];
+    for (const b of u.buffs || []) {
+      if (b.tours == null) { keep.push(b); continue; }
+      b.tours--;
+      if (b.tours > 0) { keep.push(b); continue; }
+      // le pacte expire sans qu'un personnage soit tombé : le héros retombe
+      if (b.id === 'pacte_malus' && run.party.includes(u) && !u.ko) { u.hp = 0; u.ko = true; u.buffs = []; u.shield = 0; }
+    }
+    u.buffs = u.ko || u.hp <= 0 ? [] : keep;
+  }
+  for (const h of run.party) if (h.cd > 0) h.cd--;
 }
 
-/** Déclencher l'ultime d'un héros. Renvoie { heal, guard, boost } ou null. */
-function useUlt(run, i = 0) {
-  if (!canUlt(run, i)) return null;
+/* ------------------------------------- Capacités ------------------------------------- */
+/** La capacité de ce héros est-elle prête ? (en combat, recharge à zéro) */
+function canUlt(run, i = 0) {
   const h = run.party[i];
+  return !!(h && !h.ko && h.profile.ultime && run.combat && !run.over && !(h.cd > 0));
+}
+
+/** Cible par défaut d'une capacité : allié le plus blessé, ou l'ennemi visé. */
+function defaultTarget(run, i, kind) {
+  if (kind === 'ennemi') { fixTarget(run.combat); return run.combat.target; }
+  const team = run.party.map((h, j) => ({ h, j })).filter(x => !x.h.ko);
+  if (kind === 'allie_autre') { const o = team.filter(x => x.j !== i); if (o.length) return o.reduce((a, b) => (b.h.hp / b.h.maxHp < a.h.hp / a.h.maxHp ? b : a)).j; }
+  return team.reduce((a, b) => (b.h.hp / b.h.maxHp < a.h.hp / a.h.maxHp ? b : a)).j;
+}
+
+// Ce que fait chaque type de capacité. u : capacité, h : héros, i : son rang, t : cible (rang)
+const CAPACITES = {
+  plongee: (run, h, i, u) => { addBuff(run, h, 'plongee', { val: byLevel(u.n, h.profile.level) || 1 }); return {}; },
+  indices: (run, h, i, u) => ({ reveal: { mode: u.mode, n: byLevel(u.n, h.profile.level) || 2 } }),
+  infusion_nature: (run, h, i, u, t) => { addBuff(run, run.party[t], 'infusion_nature'); return { ally: t }; },
+  feu_follet: (run, h) => { addBuff(run, h, 'feu_follet'); return {}; },
+  assaut_ardent: (run, h) => { addBuff(run, h, 'assaut_ardent'); return {}; },
+  pillage: (run, h) => { addBuff(run, h, 'pillage'); return { buff: randomBuff(run, h) }; },
+  buster: (run, h, i, u) => { addBuff(run, h, 'buster', { val: byLevel(u.pct, h.profile.level), charges: 0 }); return {}; },
+  bombardement: (run, h, i, u) => { addBuff(run, h, 'bombardement', { val: byLevel(u.pct, h.profile.level) }); return {}; },
+  point_de_mire: (run, h, i) => { for (const e of aliveEnemies(run.combat)) e.forced = i; addBuff(run, h, 'point_de_mire'); return {}; },
+  encouragements: (run, h, i, u, t) => { addBuff(run, h, 'encouragements', { val: t }); return { ally: t }; },
+  frappes_martiales: (run, h, i, u) => { addBuff(run, h, 'frappes_martiales', { val: byLevel(u.pct, h.profile.level), charges: 0 }); return {}; },
+  grand_menage: (run, h, i, u, t) => { const a = run.party[t]; const n = debuffCount(a); a.buffs = a.buffs.filter(b => !(BUFFS[b.id] && BUFFS[b.id].malus)); return { ally: t, cleaned: n }; },
+  defi_chevalier: (run, h) => { addBuff(run, h, 'defi'); return {}; },
+  malice: (run, h) => { addBuff(run, h, 'malice'); return {}; },
+  metamorphose: (run, h, i, u, t) => {
+    const a = run.party[t];
+    addBuff(run, h, 'metamorphose', { val: t });
+    // copie aussi les bonus et malus (sauf ceux qui se chargent)
+    for (const b of a.buffs || []) if (!['buster', 'frappes_martiales'].includes(b.id) && !hasBuff(h, b.id)) h.buffs.push({ ...b });
+    return { ally: t };
+  },
+  rythme: (run, h, i, u) => { addBuff(run, h, 'rythme', { val: byLevel(u.pct, h.profile.level) }); return {}; },
+  serenade: run => ({ buffs: alive(run).map(x => randomBuff(run, x)) }),
+  charme: (run, h, i, u, t) => { inflict(run, h, run.combat.enemies[t], 'charme', { src: i }); return { enemy: t }; },
+  prison_glace: (run, h, i, u, t) => { inflict(run, h, run.combat.enemies[t], 'prison'); return { enemy: t }; },
+  deluge: (run, h, i, u) => {
+    const lv = h.profile.level;
+    addBuff(run, h, 'deluge', { tours: byLevel(u.tours, lv) });
+    addBuff(run, h, 'cible', { tours: byLevel(u.malus, lv) });
+    addBuff(run, h, 'expose', { tours: byLevel(u.malus, lv) });
+    return {};
+  },
+  pleine_charge: (run, h) => { addBuff(run, h, 'pleine_charge'); h.pleineCharge = true; return {}; },
+  rappel: (run, h) => { addBuff(run, h, 'rappel'); return {}; },
+  maitre_armes: (run, h) => { addBuff(run, h, 'maitre_armes'); return {}; },
+  mixture: (run, h, i, u, t, kind) => {
+    if (kind === 'ennemi') return { enemy: t, debuff: randomDebuff(run, h, run.combat.enemies[t]) };
+    return { ally: t, buff: randomBuff(run, run.party[t]) };
+  },
+  hibernation: (run, h) => { h.shield = (h.shield || 0) + shieldOf(h) * 2; addBuff(run, h, 'defense'); addBuff(run, h, 'crash'); return { shield: shieldOf(h) * 2 }; },
+  coup_de_des: (run, h) => {
+    if (h.hp < h.maxHp / 2) { const b = h.hp; h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.25)); return { heal: h.hp - b }; }
+    if (!h.shield) { h.shield = shieldOf(h); return { shield: h.shield }; }
+    return { buff: randomBuff(run, h) };
+  },
+  neuf_vies: (run, h) => { addBuff(run, h, 'chat_chanceux'); return {}; },
+  infusion_magique: (run, h) => { addBuff(run, h, 'infusion_magique'); return {}; },
+  braver_flammes: (run, h) => { h.buffs = h.buffs.filter(b => !(BUFFS[b.id] && BUFFS[b.id].malus)); addBuff(run, h, 'defense'); return {}; },
+  cadeau: (run, h, i, u, t) => ({ ally: t, buff: randomBuff(run, run.party[t]) }),
+  lapin: (run, h) => { addBuff(run, h, 'lapin'); return {}; },
+  boutique: (run, h, i) => { openFuwagi(run, i); return { shop: true }; },
+  frenesie: (run, h, i, u) => { addBuff(run, h, 'frenesie', { val: byLevel(u.pct, h.profile.level) }); return {}; },
+  reconnaissance: (run, h) => { addBuff(run, h, 'cible'); addBuff(run, h, 'reconnaissance'); return {}; },
+  rage_dragon: (run, h) => { addBuff(run, h, 'rage'); return {}; },
+  coriace: (run, h) => { addBuff(run, h, 'defense'); addBuff(run, h, 'cible'); return {}; },
+  tours_spectraux: (run, h, i, u, t) => { addBuff(run, run.party[t], 'spectral'); return { ally: t }; },
+  // Manœuvre éclair : échange de place tout de suite (pas à la fin du tour)
+  manoeuvre: (run, h, i, u, t) => { if (hasBuff(h, 'entrave') || hasBuff(run.party[t], 'entrave')) return { ally: t, blocked: true }; swapNow(run, i, t); cancelMove(run, i); cancelMove(run, t); return { ally: t, moved: true }; },
+  shinobi: (run, h) => { addBuff(run, h, 'cache'); return {}; },
+  baiser_vampire: (run, h) => { addBuff(run, h, 'vampire'); return {}; },
+  flamme_noire: (run, h) => { addBuff(run, h, 'flamme_noire'); return {}; },
+  pacte: (run, h, i, u, t) => { addBuff(run, run.party[t], 'pacte'); return { ally: t }; },
+  charme_serpent: (run, h) => { addBuff(run, h, 'charme_serpent'); return {}; },
+  // Sprinteuse née : avance d'une place (s'il y a quelqu'un devant), puis attaque et précision en hausse
+  sprint: (run, h, i) => {
+    const ord = order(run);
+    const k = ord.indexOf(i);
+    let moved = false;
+    if (k > 0 && !hasBuff(h, 'entrave') && !hasBuff(run.party[ord[k - 1]], 'entrave')) moved = swapNow(run, i, ord[k - 1]);
+    addBuff(run, h, 'sprint');
+    return { moved };
+  },
+  equilibre: (run, h) => { const yin = hasBuff(h, 'yang'); removeBuff(h, 'yin'); removeBuff(h, 'yang'); addBuff(run, h, yin ? 'yin' : 'yang'); return { stance: yin ? 'yin' : 'yang' }; },
+  grace_ange: (run, h, i, u, t) => { const a = run.party[t]; const s = Math.round(a.maxHp * 0.5 * (1 - a.hp / a.maxHp)) + shieldOf(a); a.shield = (a.shield || 0) + s; return { ally: t, shield: s }; },
+};
+
+/* ------------------------------- Fragments et boutiques ------------------------------- */
+const priceMul = run => (has(run, 'midas_favor') ? 0.7 : 1);
+const fuwagiPrice = run => Math.round(VAL.prixFuwagi * priceMul(run));
+const relicPrice = (run, id) => Math.round((RELICS[id] && RELICS[id].rare ? VAL.prixRare : VAL.prixObjet) * priceMul(run));
+function gainFragments(run, n) { run.fragments = Math.max(0, (run.fragments || 0) + Math.round(n)); return Math.round(n); }
+
+// Boutique ambulante (Fuwagi) : la fenêtre s'ouvre pendant le combat, on achète en fragments
+function openFuwagi(run, i) { run.combat.fuwagi = { hero: i, bought: [] }; }
+function closeFuwagi(run) { if (run.combat) run.combat.fuwagi = null; return true; }
+
+/**
+ * Acheter un objet de Fuwagi (boutique ouverte). target : rang de l'allié (potions, plume) ou de
+ * l'ennemi (bombe) ; sinon la cible par défaut. Renvoie ce qui s'est passé, ou null.
+ */
+function buyFuwagi(run, id, target = null) {
   const c = run.combat;
-  let e = h.profile.ultime.effet || {};
-  const out = { hero: i, heal: 0, guard: 0, boost: 0, teamHeal: 0, taunt: 0, stun: 0, stunAll: 0, hints: 0 };
-  // aléatoire : un des effets de la liste, tiré au sort
-  if (Array.isArray(e.aleatoire) && e.aleatoire.length) { e = e.aleatoire[Math.floor(roll(run) * e.aleatoire.length)] || {}; out.random = true; }
-  if (e.soin) { const b = h.hp; h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * e.soin)); out.heal = h.hp - b; }
-  if (e.soinEquipe) {
-    for (const o of alive(run)) { const b = o.hp; o.hp = Math.min(o.maxHp, o.hp + Math.round(o.maxHp * e.soinEquipe)); out.teamHeal += o.hp - b; }
+  if (!c || !c.fuwagi) return null;
+  const item = FUWAGI.find(x => x.id === id);
+  const price = fuwagiPrice(run);
+  if (!item || (run.fragments || 0) < price) return null;
+  const i = c.fuwagi.hero;
+  const out = { item: id, price };
+  const ally = t => (run.party[t] && !run.party[t].ko ? t : defaultTarget(run, i, 'allie'));
+  if (id === 'epee') addBuff(run, run.party[ally(target)], 'epee_aventurier'), out.ally = ally(target);
+  else if (id === 'bouclier') addBuff(run, run.party[ally(target)], 'bouclier_aventurier'), out.ally = ally(target);
+  else if (id === 'bombe') { const t = c.enemies[target] && c.enemies[target].hp > 0 ? target : (fixTarget(c), c.target); addBuff(run, c.enemies[t], 'bombe'); out.enemy = t; }
+  else if (id === 'potion') { const t = ally(target), h = run.party[t]; const b = h.hp; h.hp = Math.min(h.maxHp, h.hp + 75); out.heal = h.hp - b; out.ally = t; }
+  else if (id === 'potion_bouclier') { const t = ally(target); run.party[t].shield = (run.party[t].shield || 0) + 100; out.shield = 100; out.ally = t; }
+  else if (id === 'paix') { const t = ally(target); c.peace = t; out.ally = t; }
+  else if (id === 'phenix') {
+    const t = run.party[target] && run.party[target].ko ? target : run.party.findIndex(x => x.ko);
+    if (t < 0) return null;
+    const x = run.party[t]; x.ko = false; x.hp = Math.max(1, Math.round(x.maxHp * 0.2)); out.ally = t; out.revive = true;
   }
-  if (e.garde) { h.guard = (h.guard || 0) + e.garde; out.guard = e.garde; }
-  if (e.degats) { h.boost = Math.max(h.boost || 0, e.degats); out.boost = e.degats; }
-  if (e.provoc) { h.taunt = (h.taunt || 0) + e.provoc; out.taunt = e.provoc; }
-  if (e.etourdir && c) { fixTarget(c); const t = c.enemies[c.target]; if (t && t.hp > 0) { t.stun = (t.stun || 0) + e.etourdir; out.stun = e.etourdir; } }
-  if (e.etourdirTous && c) { for (const t of c.enemies) if (t.hp > 0) t.stun = (t.stun || 0) + e.etourdirTous; out.stunAll = e.etourdirTous; }
-  if (e.indice && c) { c.indice = (c.indice || 0) + e.indice; out.hints = e.indice; }
-  h.ult = 0;
-  run.stats.ults = (run.stats.ults || 0) + 1;
+  run.fragments -= price;
+  c.fuwagi.bought.push(id);
   return out;
 }
 
+// Atelier (station d'artisanat du Nexus) : objets et soins contre des fragments
+function openShop(run) {
+  const n = 3 + (has(run, 'wise_wolf_pouch') ? 2 : 0);
+  const free = Object.keys(RELICS).filter(id => !has(run, id));
+  const items = [];
+  while (items.length < n && free.length) items.push(free.splice(Math.floor(roll(run) * free.length) % free.length, 1)[0]);
+  run.shop = { items: items.map(id => ({ id, price: relicPrice(run, id), sold: false })), heal: Math.round(VAL.prixSoin * priceMul(run)) };
+}
+/** Acheter un objet de l'atelier pour un héros. */
+function buyShop(run, id, heroIdx) {
+  const sh = run.shop;
+  const it = sh && sh.items.find(x => x.id === id && !x.sold);
+  if (!it || (run.fragments || 0) < it.price || !canHold(run, +heroIdx, id)) return false;
+  run.fragments -= it.price;
+  it.sold = true;
+  giveRelic(run, +heroIdx, id);
+  return true;
+}
+/** Soigner un héros de 20 % de ses PV à l'atelier. */
+function healShop(run, heroIdx) {
+  const sh = run.shop;
+  const h = run.party[+heroIdx];
+  if (!sh || !h || h.ko || h.hp >= h.maxHp || (run.fragments || 0) < sh.heal) return false;
+  run.fragments -= sh.heal;
+  h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.2));
+  return true;
+}
+function closeShop(run) { run.shop = null; return true; }
+
+// Un objet donné à un héros (récompense ou atelier)
+function giveRelic(run, to, id) {
+  const h = run.party[to];
+  h.items = (h.items || []).concat(id);
+  // Montre scellée : la recharge en cours raccourcit aussi ; Faveur noble : des fragments tout de suite
+  if (id === 'sealed_watch') h.cd = Math.max(0, (h.cd || 0) - 2);
+  if (id === 'noble_favour') gainFragments(run, 150);
+}
+
+/**
+ * Utiliser la capacité d'un héros (comme dans le Nexus, à tout moment du combat, puis recharge).
+ *   target : rang de l'allié ou de l'ennemi visé (sinon la cible par défaut)
+ * Renvoie { hero, type, ... } ou null.
+ */
+function useUlt(run, i = 0, target = null) {
+  if (!canUlt(run, i)) return null;
+  const h = run.party[i];
+  const u = h.profile.ultime;
+  const fn = CAPACITES[u.type];
+  if (!fn) return null;
+  // cible : « mixture » peut viser un allié ou un ennemi
+  let kind = u.cible || (u.type === 'mixture' ? 'ennemi' : '');
+  if (u.type === 'mixture' && target && target.kind) kind = target.kind === 'allie' ? 'allie' : 'ennemi';
+  let t = target && typeof target === 'object' ? target.i : target;
+  if (kind === 'allie' && !(run.party[t] && !run.party[t].ko)) t = defaultTarget(run, i, u.type === 'metamorphose' || u.type === 'manoeuvre' || u.type === 'encouragements' ? 'allie_autre' : 'allie');
+  if (kind === 'ennemi' && !(run.combat.enemies[t] && run.combat.enemies[t].hp > 0)) t = defaultTarget(run, i, 'ennemi');
+  const r = fn(run, h, i, u, t, kind) || {};
+  if (heldBy(run, h, 'ruler_piece')) r.rulerBuff = randomBuff(run, h);
+  if (r.reveal) run.combat.reveal.push(r.reveal);
+  h.cd = abilityCooldown(h.profile, h.items);
+  run.stats.ults = (run.stats.ults || 0) + 1;
+  return { hero: i, type: u.type, name: u.nom, ...r };
+}
+
+/* -------------------------------------- Indices -------------------------------------- */
+const mainTitleOf = info => { const t = (info && info.titles) || {}; return String(t.fr || t.english || t.romaji || '').trim(); };
+
+/**
+ * Indices d'une capacité (Encyclopédie, Détective de génie, Coup d'œil au chat) ou de la Loupe,
+ * pour l'extrait en cours. rand : tirage [0, 1). Renvoie des textes courts.
+ */
+function revealHints(mode, n, info, rand = Math.random) {
+  const title = mainTitleOf(info);
+  const letters = title.replace(/\s+/g, '');
+  const th = (info && info.theme) || {};
+  const out = [];
+  if (mode === 'longueur') { if (letters) out.push(`📏 ${letters.length} lettres`); return out; }
+  if (mode === 'encyclopedie') {
+    if (info && info.year) out.push(`📜 ${info.year}`);
+    if (th.type) out.push(`🎵 ${th.type === 'ED' ? 'Ending' : 'Opening'}${th.seq ? ' ' + th.seq : ''}`);
+    const art = (th.artists || []).map(a => a.name).filter(Boolean);
+    if (art.length) out.push(`🎤 ${art.slice(0, 2).join(', ')}`);
+    return out;
+  }
+  if (mode === 'detective') {
+    if (!title) return out;
+    const idx = [...title].map((ch, k) => (/\s/.test(ch) ? -1 : k)).filter(k => k >= 0);
+    const show = new Set();
+    while (show.size < Math.min(+n || 2, idx.length)) {
+      let k = Math.floor(rand() * idx.length) % idx.length;
+      while (show.has(idx[k])) k = (k + 1) % idx.length;
+      show.add(idx[k]);
+    }
+    out.push(`🔍 ${[...title].map((ch, k) => (/\s/.test(ch) ? ' ' : show.has(k) ? ch.toUpperCase() : '_')).join('')}`);
+    return out;
+  }
+  if (mode === 'chat') {
+    // le chat : des indices, dont un faux de temps en temps
+    const fake = rand() < 0.5;
+    const alpha = 'ABCDEFGHIJKLMNOPRSTUY';
+    if (title) out.push(`💬 « Ça commence par ${fake ? alpha[Math.floor(rand() * alpha.length)] : title[0].toUpperCase()} »`);
+    if (info && info.year) out.push(`💬 « C'est de ${fake && rand() < 0.5 ? info.year + (rand() < 0.5 ? -2 : 3) : info.year} »`);
+    if (info && (info.genres || []).length) out.push(`💬 « Genre : ${info.genres[Math.floor(rand() * info.genres.length)]} »`);
+    if (letters) out.push(`💬 « ${letters.length + (fake && rand() < 0.4 ? 2 : 0)} lettres »`);
+    return out;
+  }
+  return out;
+}
+
+/** Indices à montrer au début d'un extrait : Loupe de détective, capacités utilisées avant lui. */
+function clipHints(run, info, rand = Math.random) {
+  const out = [];
+  if (has(run, 'detective_loupe')) out.push(...revealHints('longueur', 0, info, rand));
+  const c = run.combat;
+  if (c && c.reveal && c.reveal.length) {
+    for (const r of c.reveal.splice(0)) out.push(...revealHints(r.mode, r.n, info, rand));
+  }
+  return [...new Set(out)];
+}
+
+/** Plongée : au premier extrait qui suit, des bonus de genre pour ses genres (n au plus). */
+function applyDive(run, genres) {
+  for (const h of alive(run)) {
+    const b = buffOf(h, 'plongee');
+    if (!b) continue;
+    removeBuff(h, 'plongee');
+    for (const g of (genres || []).slice(0, +b.val || 1)) addBuff(run, h, 'genre', { genre: g });
+  }
+}
+
+/* ------------------------------------ Fin de combat ------------------------------------ */
 function win(run) {
   const c = run.combat;
   const kind = c.kind;
   run.stats.defeated += c.enemies.length;
   run.combat = null;
-  if (kind === 'elite') { run.stats.elites++; run.score += 150; run.reward = { from: 'elite', relics: relicChoices(run, true), heal: 0 }; }
+  for (const h of run.party) {
+    // les bonus et malus s'arrêtent avec le combat ; le Bocal d'énergie garde son bouclier
+    h.buffs = [];
+    h.streak = 0;
+    if (!h.ko && heldBy(run, h, 'sugoi_bun') && h.hp < h.maxHp / 2) h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * 0.1));
+    if (!heldBy(run, h, 'energy_jar')) h.shield = 0;
+  }
+  // fragments de la victoire (Bracelet de prime : +50 %)
+  const frag = gainFragments(run, (VAL.fragments[kind] || VAL.fragments.combat) * (has(run, 'bounty_bracelet') ? 1.5 : 1));
+  if (kind === 'elite') { run.stats.elites++; run.score += 150; run.reward = { from: 'elite', relics: relicChoices(run, true), heal: 0, fragments: frag }; }
   else if (kind === 'boss') {
     run.stats.bosses++;
     run.score += 400 * run.floor;
     if (run.floor >= FLOORS) { run.over = true; run.won = true; return; }
-    run.reward = { from: 'boss', relics: relicChoices(run, true), heal: 0.5, next: true };
+    run.reward = { from: 'boss', relics: relicChoices(run, true), heal: 0.5, next: true, fragments: frag };
   } else {
     run.score += 50;
-    if (roll(run) < 0.5) run.reward = { from: 'combat', relics: relicChoices(run, false), heal: 0 };
-    else run.reward = { from: 'combat', relics: [], heal: 0.15 };
+    if (roll(run) < 0.5) run.reward = { from: 'combat', relics: relicChoices(run, false), heal: 0, fragments: frag };
+    else run.reward = { from: 'combat', relics: [], heal: 0.15, fragments: frag };
   }
 }
 
@@ -556,12 +1288,9 @@ function canHold(run, i, id) {
   return !!h && !h.ko && (h.items || []).length < MAX_ITEMS && !(h.items || []).includes(id);
 }
 
-// Fin d'étage : les objets trouvés sont rendus (chaque héros garde ceux de son rôle)
+// Fin d'étage : les objets trouvés sont rendus
 function dropItems(run) {
-  for (const h of run.party) {
-    for (const id of h.items || []) if (id === 'trousse' && !(h.native || []).includes(id)) { h.maxHp -= 25; h.hp = Math.min(h.hp, h.maxHp); }
-    h.items = (h.native || []).slice();
-  }
+  for (const h of run.party) { h.items = (h.native || []).slice(); h.jar = false; h.shield = 0; }
 }
 
 /**
@@ -580,11 +1309,7 @@ function takeReward(run, relicId, heroIdx) {
   if (rw.heal) healParty(run, rw.heal, !!rw.next);
   run.reward = null;
   if (rw.next) { dropItems(run); nextFloor(run); }
-  if (to >= 0 && canHold(run, to, relicId)) {
-    const h = run.party[to];
-    h.items = (h.items || []).concat(relicId);
-    if (relicId === 'trousse') { h.maxHp += 25; h.hp += 25; }
-  }
+  if (to >= 0 && canHold(run, to, relicId)) giveRelic(run, to, relicId);
   return true;
 }
 
@@ -600,8 +1325,8 @@ function progress(run) {
   return { floor: run.floor, row: run.pos ? run.pos.row : -1, rows: ROWS };
 }
 
-/** Records et déblocages d'un joueur en fin de partie. role : le rôle de son héros. */
-function finish(meta, run, role) {
+/** Records et déblocages d'un joueur en fin de partie. */
+function finish(meta, run) {
   const m = { bestScore: 0, bestFloor: 1, runs: 0, wins: 0, bosses: 0, ...(meta || {}) };
   m.runs++;
   m.bosses += (run.stats && run.stats.bosses) || 0;
@@ -619,9 +1344,10 @@ function finish(meta, run, role) {
 function useAnime(run, id) { if (!run.used.includes(id)) run.used.push(id); if (run.used.length > 400) run.used.shift(); }
 
 module.exports = {
-  FLOORS, ROWS, LANES, BASE_DURATION, MAX_PARTY, MAX_ITEMS, canHold, heldBy, HEROES, RELICS, ENEMY_TYPES, BOSSES, TRAITS, ROOMS,
-  BASE_PROFILE, STRONG, WEAK, CRIT, ASSIST, ULT_MAX, ULT_GAIN, heroStats, makeHero, migrate,
-  makeMap, nextRooms, roomAt, unlockedHeroes, newRun, makeEnemy, makeEnemies, combatLevel, duration,
-  enter, relicChoices, resolveTurn, activeHero, setTarget, canUlt, useUlt, takeReward, closeEvent, nextFloor, progress,
-  finish, useAnime, has, alive, charOf, charTaken,
+  FLOORS, ROWS, LANES, BASE_DURATION, MAX_PARTY, MAX_ITEMS, VAL, canHold, heldBy, RELICS, FUWAGI, BUFFS, ENEMY_TYPES, BOSSES, TRAITS, ROOMS,
+  BASE_PROFILE, CAPACITES, hpOf, damageMultiplier, baseDamage, dodgeChance, critChance, heroStats, heroView, abilityCooldown, byLevel,
+  makeHero, migrate, makeMap, nextRooms, roomAt, newRun, makeEnemy, makeEnemies, combatLevel, duration,
+  enter, relicChoices, resolveTurn, activeHero, setTarget, canUlt, useUlt, defaultTarget, revealHints, clipHints, applyDive,
+  addBuff, buffOf, hasBuff, order, requestMove, cancelMove, openShop, buyShop, healShop, closeShop, buyFuwagi, closeFuwagi, fuwagiPrice, relicPrice, takeReward, closeEvent, nextFloor, progress, finish, useAnime, has, alive, charOf, charTaken,
 };
+})();

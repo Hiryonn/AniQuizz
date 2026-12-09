@@ -14,13 +14,6 @@
       outfits: {
         standard: {
           name: 'Standard', price: 0, style: 'standard',
-          // Expédition : mêmes stats pour tous les coloris de la tenue (voir COMBAT plus bas)
-          combat: {
-            con: 95, def: 8, atk: 23, rap: 5, pre: 8,
-            forts: ['Romance', 'Slice of Life', 'Music', 'Comedy'],
-            faibles: ['Horror', 'Thriller', 'Mecha', 'Psychological'],
-            ultime: { name: 'Ovation', icon: '👏', desc: 'Le public t\'acclame : soigne 20 % de tes PV max.', effet: { soin: 0.2 } },
-          },
           colors: [
             { id: 'rouge', name: 'Rouge', price: 0, hair: '#e8606c', main: '#d8434f', accent: '#f4f1f2', dark: '#2a2530' },
             { id: 'violet', name: 'Violet', price: 150, hair: '#4f8fe8', main: '#2f5fa6', accent: '#e9f0fb', dark: '#1d2433' },
@@ -34,12 +27,6 @@
         },
         street: {
           name: 'Street', price: 400, style: 'street',
-          combat: {
-            con: 90, def: 0, atk: 26, rap: 12, pre: 15,
-            forts: ['Action', 'Sports', 'Sci-Fi', 'Mecha'],
-            faibles: ['Psychological', 'Mystery', 'Music', 'Mahou Shoujo'],
-            ultime: { name: 'Freestyle', icon: '🎤', desc: 'Ta prochaine bonne réponse inflige des dégâts ×2,5.', effet: { degats: 2.5 } },
-          },
           colors: [
             { id: 'rouge', name: 'Rouge', price: 0, hair: '#e8606c', main: '#c94450', accent: '#f4f1f2', dark: '#1e1f26' },
             { id: 'rose', name: 'Rose', price: 200, hair: '#f07ab8', main: '#e0559c', accent: '#fff4fa', dark: '#2b2230' },
@@ -75,36 +62,39 @@
   }
 
   /* ------------------------------- Expédition : stats ------------------------------- */
-  // Chaque tenue (pas chaque coloris) a son profil de combat, dans « combat » ci-dessus :
-  //   con : Constitution = PV max
-  //   def : Défense = % de dégâts en moins quand tu te trompes
-  //   atk : Attaque = dégâts d'une bonne réponse (avant bonus de difficulté et de vitesse)
-  //   rap : Rapidité = % de chances d'esquiver complètement une attaque
-  //   pre : Précision = % de chances de coup critique (dégâts ×1,5)
-  //   forts / faibles : genres AniList (liste dans GENRES). Bonne réponse sur un genre fort :
-  //     dégâts ×1,3 (« Super efficace »). Erreur sur un genre faible : dégâts subis ×1,3 (« Point faible »).
-  //   ultime : capacité spéciale, quand la jauge est pleine. effet (combinables) :
-  //     soin: 0.35 (part des PV max) · garde: 1 (erreurs suivantes sans dégâts) · degats: 2.5 (prochaine bonne réponse)
+  // Les stats du Nexus d'AnimeMusicQuiz (src/stats-personnages.js), une fiche par tenue :
+  //   con : Constitution (PV max = 1,1 × Constitution + 10)
+  //   def : Défense (dégâts subis : selon Attaque de l'ennemi ÷ Défense)
+  //   esq : Esquive (chance d'esquiver : Esquive ÷ 45 contre un tirage de 0 à 20 ; dégâts ÷ 2 et un bonus)
+  //   atk : Attaque (dégâts : selon Attaque ÷ Défense de l'ennemi)
+  //   pre : Précision (chance de critique : Précision ÷ 67,5 contre un tirage de 0 à 20 ; ×1,5 et un malus)
+  //   forts / faibles : genres AniList (liste dans GENRES) et saisons. Chaque genre fort de l'extrait :
+  //     +20 % de dégâts infligés ; chaque genre faible : +20 % de dégâts subis.
+  //   ultime : capacité d'AMQ, avec sa recharge en tours (src/expedition.js, CAPACITES)
   const STATS = {
-    con: { name: 'Constitution', hint: 'points de vie', max: 150, unit: ' PV' },
-    def: { name: 'Défense', hint: 'dégâts subis en moins', max: 30, unit: ' %' },
-    atk: { name: 'Attaque', hint: 'dégâts par bonne réponse', max: 35, unit: '' },
-    rap: { name: 'Rapidité', hint: "chance d'esquive", max: 30, unit: ' %' },
-    pre: { name: 'Précision', hint: 'chance de critique', max: 30, unit: ' %' },
+    con: { name: 'Constitution', hint: 'points de vie', max: 650, unit: '' },
+    def: { name: 'Défense', hint: 'dégâts subis en moins', max: 650, unit: '' },
+    esq: { name: 'Esquive', hint: "chance d'esquive", max: 650, unit: '' },
+    atk: { name: 'Attaque', hint: 'dégâts infligés', max: 650, unit: '' },
+    pre: { name: 'Précision', hint: 'chance de critique', max: 650, unit: '' },
   };
   const GENRES = {
     Action: 'Action', Adventure: 'Aventure', Comedy: 'Comédie', Drama: 'Drame', Ecchi: 'Ecchi', Fantasy: 'Fantasy',
     Horror: 'Horreur', 'Mahou Shoujo': 'Magical girl', Mecha: 'Mecha', Music: 'Musique', Mystery: 'Mystère',
     Psychological: 'Psychologique', Romance: 'Romance', 'Sci-Fi': 'Science-fiction', 'Slice of Life': 'Tranche de vie',
     Sports: 'Sport', Supernatural: 'Surnaturel', Thriller: 'Thriller',
+    // saisons de diffusion (tenues de saison, comme dans le Nexus)
+    Winter: 'Hiver', Spring: 'Printemps', Summer: 'Été', Fall: 'Automne',
   };
   const genreName = g => GENRES[g] || g;
+  const SEASON_OUTFITS = { winter: 'Winter', spring: 'Spring', summer: 'Summer', fall: 'Fall' };
 
   /* ------------------------------------ Niveaux ------------------------------------ */
   // Chaque personnage gagne de l'expérience en Expédition (toutes tenues confondues), niveau 50 au plus.
-  // Chaque niveau au-dessus du premier : +1,5 % de Constitution et d'Attaque.
+  // Comme dans le Nexus, le niveau ne change pas les stats : il débloque les 2e et 3e genres forts et
+  // raccourcit la recharge de la capacité (un tour de moins au niveau 20, puis au niveau 40).
   const LEVEL_MAX = 50;
-  const LEVEL_BONUS = 0.015;
+  const LEVEL_BONUS = 0;
   const xpStep = level => 60 + 25 * (level - 1); // XP pour passer du niveau « level » au suivant
   function levelOf(xp) {
     let level = 1, left = Math.max(0, Math.floor(+xp || 0));
@@ -222,26 +212,40 @@
 
   function add(w, n) { n = Math.max(0, Math.floor(n || 0)); w.points += n; w.earned += n; return n; }
 
+  /** Fiche du Nexus d'une tenue : la sienne, celle de saison, sinon la fiche « standard » du personnage. */
+  function outfitSheet(c, o) {
+    const cs = CHAR_STATS[c];
+    if (!cs || !cs.tenues) return null;
+    if (cs.tenues[o]) return cs.tenues[o];
+    const std = cs.tenues.standard || Object.values(cs.tenues)[0];
+    const season = SEASON_OUTFITS[o];
+    // tenue de saison : stats et capacité de la tenue standard, la saison en premier genre fort
+    if (season && std && (cs.source === 'aniquizz' || (cs.saisons || []).includes(o))) {
+      const lv = std.forts.map(f => f[1]);
+      return { ...std, forts: [[season, 1], ...std.forts.slice(0, 2).map((f, i) => [f[0], lv[i + 1] || f[1]])], saison: season };
+    }
+    return std;
+  }
+
   // Profil de combat de la tenue d'un article (copie : l'Expédition le garde dans sa sauvegarde)
-  // level : niveau du personnage (1 par défaut) ; Constitution et Attaque montent avec lui
+  // level : niveau du personnage (1 par défaut) : genres forts débloqués, recharge de la capacité
   function profile(k, level = 1) {
     const it = item(migrate(k)) || item(key(FIRST.char, FIRST.outfit, FIRST.color));
-    // stats du personnage (src/stats-personnages.js), les mêmes pour toutes ses tenues
-    const cb = CHAR_STATS[it.char] || it.of.combat || {};
+    const sh = outfitSheet(it.char, it.outfit) || { stats: [300, 300, 300, 300, 300], forts: [], faibles: [], ultime: null };
     const lv = Math.max(1, Math.min(LEVEL_MAX, Math.floor(+level || 1)));
-    const m = 1 + LEVEL_BONUS * (lv - 1);
-    // forts : « genre » ou [genre, niveau à partir duquel il compte]
-    const forts = (cb.forts || []).filter(f => !Array.isArray(f) || lv >= (+f[1] || 1)).map(f => (Array.isArray(f) ? f[0] : f));
+    const [con, def, esq, atk, pre] = sh.stats;
     return {
       key: key(it.char, it.outfit, it.color),
       char: it.char,
       level: lv,
       name: `${it.ch.name} · ${it.of.name}`,
-      con: Math.round((+cb.con || 100) * m), def: +cb.def || 0, atk: Math.round((+cb.atk || 25) * m * 10) / 10, rap: +cb.rap || 0, pre: +cb.pre || 0,
-      forts, faibles: (cb.faibles || []).slice(),
+      con, def, esq, atk, pre,
+      forts: sh.forts.filter(f => lv >= (+f[1] || 1)).map(f => f[0]),
+      faibles: (sh.faibles || []).slice(),
       // genres forts débloqués plus tard (affichage)
-      fortsAVenir: (cb.forts || []).filter(f => Array.isArray(f) && lv < (+f[1] || 1)).map(f => ({ genre: f[0], niveau: +f[1] })),
-      ultime: cb.ultime ? JSON.parse(JSON.stringify(cb.ultime)) : null,
+      fortsAVenir: sh.forts.filter(f => lv < (+f[1] || 1)).map(f => ({ genre: f[0], niveau: +f[1] })),
+      ultime: sh.ultime ? JSON.parse(JSON.stringify(sh.ultime)) : null,
+      source: (CHAR_STATS[it.char] || {}).source || 'aniquizz',
     };
   }
 
@@ -294,5 +298,5 @@
     </svg>`;
   }
 
-  module.exports = { LEVEL_MAX, LEVEL_BONUS, xpStep, levelOf, charLevel, addXp, xpForExpedition, CHARACTERS, FIRST, STATS, GENRES, genreName, key, split, item, freeItems, normalize, cannotBuy, buy, equip, gainForGame, gainForDaily, add, profile, imagePaths, svg };
+  module.exports = { outfitSheet, SEASON_OUTFITS, LEVEL_MAX, LEVEL_BONUS, xpStep, levelOf, charLevel, addXp, xpForExpedition, CHARACTERS, FIRST, STATS, GENRES, genreName, key, split, item, freeItems, normalize, cannotBuy, buy, equip, gainForGame, gainForDaily, add, profile, imagePaths, svg };
 })();

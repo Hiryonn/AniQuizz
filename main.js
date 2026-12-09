@@ -134,7 +134,7 @@ function revealInfo(animeId, slug) {
   const viewers = community.total ? (community.viewers[animeId] || 0) : null;
   const f = catalogue.franchise(animeId);
   return {
-    id: a.id, titles: a.titles, cover: a.cover, color: a.color, year: a.year, format: a.format, genres: a.genres || [],
+    id: a.id, titles: a.titles, cover: a.cover, color: a.color, year: a.year, season: a.season || '', format: a.format, genres: a.genres || [],
     // toute la licence est une bonne réponse (autres saisons, films, OAV…)
     franchise: f && f.size > 1 ? f.label : '', accept: f ? f.titles : [],
     theme: { slug: t.slug, type: t.type, seq: t.seq, song: t.song, artists: t.artists || [] },

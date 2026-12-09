@@ -1,0 +1,789 @@
+{
+ "artifact": {
+  "ancestor": {
+   "title": "Ancestor",
+   "description": "Gain a buff to all stats for 6 turns after being attacked"
+  },
+  "berserker_star": {
+   "title": "Berserker Star",
+   "description": "Increase damage of all attacks until not landing an attack"
+  },
+  "bounty_bracelet": {
+   "title": "Bounty Bracelet",
+   "description": "Combat victories rewards additional fragments"
+  },
+  "charge_staff": {
+   "title": "Charge Staff",
+   "description": "Landing 2 attacks in a row gives a shield"
+  },
+  "comfy_scarf": {
+   "title": "Comfy Scarf",
+   "description": "Counter the first common debuff received in combat"
+  },
+  "computation_orb": {
+   "title": "Computation Orb",
+   "description": "Deal additional damage when below 50% hp"
+  },
+  "corruption_seal": {
+   "title": "Corruption Seal",
+   "description": "Reduce damage taken from debuffed enemies by 30%"
+  },
+  "cross_shield": {
+   "title": "Cross Shield",
+   "description": "Gain a small shield after moving"
+  },
+  "dark_nights_imitation": {
+   "title": "Dark Night's Imitation",
+   "description": "Gain a shield at the start of combat"
+  },
+  "detective_loupe": {
+   "title": "Detective Loupe",
+   "description": "Reveal the length of the answer during the guessing phase"
+  },
+  "energy_jar": {
+   "title": "Energy Jar",
+   "description": "Gain a shield at the start of combat, this shield carries over between combats"
+  },
+  "hornet_stinger": {
+   "title": "Hornet Stinger",
+   "description": "Landing two attacks in a row, makes the second attack a guaranteed critical hit"
+  },
+  "legends_shield": {
+   "title": "Legend's Shield",
+   "description": "Gain a shield the first time you take damage each combat"
+  },
+  "midas_favor": {
+   "title": "Midas Favor",
+   "description": "Crafting stations require fewer fragments to craft items"
+  },
+  "mystery_food": {
+   "title": "Mystery Food",
+   "description": "When inflicting a debuff, apply another random debuff to the target"
+  },
+  "noble_favour": {
+   "title": "Noble Favour",
+   "description": "Gain 150 fragments on pick-up"
+  },
+  "pipe_of_the_golden_fairy": {
+   "title": "Pipe of the Golden Fairy",
+   "description": "Deals 50% more damage when attacking debuffed enemies"
+  },
+  "ruler_piece": {
+   "title": "Ruler Piece",
+   "description": "Gain a random buff when ability is used"
+  },
+  "sealed_watch": {
+   "title": "Sealed Watch",
+   "description": "Reduce cooldown of avatar ability by 2 turns"
+  },
+  "song_euphonium": {
+   "title": "Song Euphonium",
+   "description": "Increase the chance of getting targeted by enemy attacks"
+  },
+  "soul_container": {
+   "title": "Soul Container",
+   "description": "Instantly revive with 50% hp when killed or equipped to a dead avatar, but lose the Soul Container"
+  },
+  "spiked_guards": {
+   "title": "Spiked Guards",
+   "description": "Return some of the damage taken, back to the attacker"
+  },
+  "stealth_bunny_hat": {
+   "title": "Stealth Bunny Hat",
+   "description": "Reduce the chance of getting targeted by enemy attacks"
+  },
+  "stone_mask": {
+   "title": "Stone Mask",
+   "description": "Heal a small amount when landing a killing blow"
+  },
+  "sugoi_bun": {
+   "title": "Sugoi Bun",
+   "description": "Heal a small amount at the end of combat if below 50% hp"
+  },
+  "swords_of_truth_and_light": {
+   "title": "Swords of Truth and Light",
+   "description": "Attacking 3 times in a row causes the third attack to do double damage"
+  },
+  "time_disk": {
+   "title": "Time Disk",
+   "description": "Gain an additional 5 seconds during the guessing phase"
+  },
+  "unexpected_supporter": {
+   "title": "Unexpected Supporter",
+   "description": "Combat rewards have an additional artifact to choose from"
+  },
+  "villains_glasses": {
+   "title": "Villain's Glasses",
+   "description": "Deal additional damage for each debuff on the attack target"
+  },
+  "wise_wolf_pouch": {
+   "title": "Wise Wolf Pouch",
+   "description": "Crafting stations have more items to choose from"
+  }
+ },
+ "buffs": {
+  "crisis_management_form": {
+   "name": "Crisis Management Form",
+   "description": "Increase all base stats"
+  },
+  "berserker_star": {
+   "name": "Berserker Star",
+   "description": "Increase damage by 20% until not landing an attack"
+  },
+  "charge_staff": {
+   "name": "Charge Staff",
+   "description": "Landing the next attack gives a shield"
+  },
+  "comfy_scarf": {
+   "name": "Comfy Scarf",
+   "description": "Counter the next standard debuff"
+  },
+  "computation_orb": {
+   "name": "Computation Orb",
+   "description": "Increase damage by 20% while below 50% HP"
+  },
+  "hornet_stringer": {
+   "name": "Hornet Stringer",
+   "description": "Next attack guaranteed to critical hit"
+  },
+  "legends_shield": {
+   "name": "Legends Shield",
+   "description": "Gain a shield when hit by the next enemy attack"
+  },
+  "swords_of_truth_and_light": {
+   "name": "Swords Of Truth And Light",
+   "description_one": "Next two attacks deal double damage",
+   "description_two": "Next attack deals double damage"
+  },
+  "adventurers_sword": {
+   "name": "Adventurer's Sword",
+   "description": "Attacks deal increased damage "
+  },
+  "adventurers_shield": {
+   "name": "Adventurer's Shield",
+   "description": "Reduce damage taken"
+  },
+  "angels_grace": {
+   "name": "Angel's Grace",
+   "description": "Shields from damage"
+  },
+  "buster": {
+   "name": "Buster",
+   "description": "Charge up damage for the next attack in each ally's turn. Effect is lost if moved or attacked"
+  },
+  "cats_luck": {
+   "name": "Cat's Luck",
+   "description": "Next attack taken inflicts 0 damage but applies a random debuff instead"
+  },
+  "cheered": {
+   "name": "Cheered",
+   "description": "Being cheered on has granted a massive buff to all stats"
+  },
+  "cheering": {
+   "name": "Cheering",
+   "description": "Empowers another target avatar on correct guesses instead of attacking"
+  },
+  "dark_contract": {
+   "name": "Dark Contract",
+   "description": "Increase damage dealt, and revive if killed. Get the Dark Contract debuff if revived.",
+   "description_debuff": "Increase damage dealt, but die when the debuff expires. The debuff is removed if a character is killed"
+  },
+  "dark_flame_strike": {
+   "name": "Dark Flame Strike",
+   "description": "Deal increased damage on the next attack, but if it fails, receive two debuffs"
+  },
+  "dragon_rage": {
+   "name": "Dragon Rage",
+   "description": "When hit, attack is boosted by 50%",
+   "description_active": "The character is enraged, increasing attack by 50%"
+  },
+  "encore_buff": {
+   "name": "Encore Buff",
+   "description": "Next attack inflicts the encore debuff"
+  },
+  "fiery_onslaught": {
+   "name": "Fiery Onslaught",
+   "description": "Increase accuracy and apply the virus debuff on all attacks, but failed attacks inflict the virus debuff on the attacker"
+  },
+  "fox_fire": {
+   "name": "Fox Fire",
+   "description": "All attacks apply a random debuff"
+  },
+  "full_charge": {
+   "name": "Full Charge",
+   "description": "Next attack deals double damage, but gain the Crash debuff at the end of the turn."
+  },
+  "in_the_rhythm": {
+   "name": "In the Rhythm",
+   "description": "Increase attack and dodge, lasting until you fail to dodge or land an attack"
+  },
+  "knights_challenge": {
+   "name": "Knight's Challenge",
+   "description": "Target of all new enemy attacks"
+  },
+  "magical_bombardment": {
+   "name": "Magical Bombardment",
+   "description": "Next attack deals reduced damage, but hits all enemies"
+  },
+  "magical_infusion": {
+   "name": "Magical Infusion",
+   "description": "Gain a random buff when landing an attack. This buff expires when failing an attack."
+  },
+  "martial_strikes": {
+   "name": "Martial Strikes",
+   "description": "Gain a charge for each successful attack, each charge increasing damage done on future attacks. Last until not landing an attack."
+  },
+  "natural_sprinter": {
+   "name": "Natural Sprinter",
+   "description": "Increase attack and accuracy"
+  },
+  "natures_frenzy": {
+   "name": "Nature Frenzy",
+   "description": "Greatly boost attack, but halve defense and dodge"
+  },
+  "natures_infusion": {
+   "name": "Natures Infusion",
+   "description": "Increase attack, and reduce damage taken from the next attack by consuming this buff"
+  },
+  "plunder": {
+   "name": "Plunder",
+   "description": "Gain a random buff and some fragments if you hit with your next attack"
+  },
+  "quick_bomb": {
+   "name": "Quick Bomb",
+   "description": "Explode at the end of the round, dealing damage to the target"
+  },
+  "recon_in_force": {
+   "name": "Recon in Force",
+   "description": "Boost dodge and attacks apply the bypass debuff"
+  },
+  "snake_charm": {
+   "name": "Snake Charm",
+   "description": "Attacks apply the charmed debuff"
+  },
+  "spectral_tricks_buff": {
+   "name": "Spectral Tricks Buff",
+   "description": "Attacks taken this turn deal zero damage, but the damage is dealt next turn if that turn's guess is wrong"
+  },
+  "spectral_tricks_debuff": {
+   "name": "Spectral Tricks Debuff",
+   "description": "Take damage equal to the negated damage if the next guess is wrong"
+  },
+  "swift_maneuver": {
+   "name": "Swift Maneuver",
+   "description": "Next avatar swap happens instantly"
+  },
+  "unlucky_lucky_rabbit": {
+   "name": "Unlucky Lucky Rabbit",
+   "description": "Greatly increase dodge, but increase the chance of getting targeted by enemy attacks"
+  },
+  "vampires_kiss": {
+   "name": "Vampire's Kiss",
+   "description": "Heal if the next attack kills an enemy"
+  },
+  "weapon_master": {
+   "name": "Weapon Master",
+   "description": "Empowers offensive artifacts' effect"
+  },
+  "witches_trickery": {
+   "name": "Witches Trickery",
+   "description": "Next attack applies the bewitched debuff"
+  },
+  "force_of_yan": {
+   "name": "Force of Yan",
+   "description": "Ups defense and lowers attack"
+  },
+  "force_of_yin": {
+   "name": "Force of Yin",
+   "description": "Ups attack and lowers defense"
+  },
+  "bewitched": {
+   "name": "Bewitched",
+   "description": "At the start of each turn apply the Crash, Virus, or Bypass debuff each lasting 1 turn"
+  },
+  "encore_debuff": {
+   "name": "Encore Debuff",
+   "description": "Next attack from _NAME_ is a guaranteed critical hit",
+   "the_caster": "the caster"
+  },
+  "ice_prison": {
+   "name": "Ice Prison",
+   "description": "Skip all actions, but take greatly reduced attack damage"
+  },
+  "energized": {
+   "name": "Energized",
+   "description": "Increased attack power while the Energizer is alive"
+  },
+  "enhanced": {
+   "name": "Enhanced",
+   "description": "Increase attack by _NUMBER_% for each stack"
+  },
+  "protected": {
+   "name": "Protected",
+   "description": "Defence boost based on the protector's defence"
+  },
+  "protector": {
+   "name": "Protector",
+   "description": "The character behind the buffed character becomes protected"
+  },
+  "trojan_protocol": {
+   "name": "Trojan Protocol",
+   "description": "Attacks inflict a random debuff"
+  },
+  "untargetable": {
+   "name": "Untargetable",
+   "description": "Can't be targeted by attacks or abilities"
+  },
+  "charmed": {
+   "name": "Charmed",
+   "description": "Forced to target attacks at _NAME_, but deal 30% less damage"
+  },
+  "accuracy_buff": {
+   "name": "Accuracy Buff",
+   "description": "Increased Accuracy on Attacks"
+  },
+  "attack_buff": {
+   "name": "Attack Buff",
+   "description": "Increased Attack Power"
+  },
+  "defence_buff": {
+   "name": "Defence Buff",
+   "description": "Increased Defence"
+  },
+  "dodge_buff": {
+   "name": "Dodge Buff",
+   "description": "Increased Dodge Chance"
+  },
+  "attack_debuff": {
+   "name": "Attack Debuff",
+   "description": "Decrease Attack Power"
+  },
+  "bypass": {
+   "name": "Bypass",
+   "description": "Increase damage taken from the next attack by 50%"
+  },
+  "crash": {
+   "name": "Crash",
+   "description": "Next action is skipped"
+  },
+  "defence_debuff": {
+   "name": "Defence Debuff",
+   "description": "Decrease Defence"
+  },
+  "virus": {
+   "name": "Virus",
+   "description": "Take damage at the start of each turn"
+  },
+  "genre_boost": {
+   "name": "_NAME_ Boost",
+   "description": "Increase attack damage when the current anime has the _NAME_ genre."
+  },
+  "hidden": {
+   "name": "Hidden",
+   "description": "Become untargetable by enemies and increase damage on the next attack. Expires after attacking or moving"
+  },
+  "exposed": {
+   "name": "Exposed",
+   "description": "Get a random debuff from all attacks"
+  },
+  "focused": {
+   "name": "Focused",
+   "description": "Increase chance of getting targeted by enemy attacks"
+  },
+  "snared": {
+   "name": "Snared",
+   "description": "Unable to Switch Position"
+  },
+  "genre_protection": {
+   "name": "_NAME_ Protection",
+   "description": "Negate all damage from attacks when the current show doesn’t have the _NAME_ genre."
+  },
+  "data_feedback": {
+   "name": "Data Feedback",
+   "description": "Data shield damage reduction offline"
+  },
+  "data_shield": {
+   "name": "Data Shield",
+   "description": "Greatly reduce all damage taken"
+  }
+ },
+ "fuwagi_item": {
+  "adventurer_sword": {
+   "title": "Adventurer's Sword",
+   "description": "Equip target avatar with a sword, increasing their damage for 5 turns."
+  },
+  "adventure_shield": {
+   "title": "Adventure's Shield",
+   "description": "Equip target avatar with a shield, reducing damage taken for 5 turns."
+  },
+  "quick_bomb": {
+   "title": "Quick Bomb",
+   "description": "Throw a short fuse bomb at target enemy, dealing damage at the end of the turn."
+  },
+  "healing_potion": {
+   "title": "Healing Potion",
+   "description": "Heal target avatar for 75 HP."
+  },
+  "shield_potion": {
+   "title": "Shield Potion",
+   "description": "Shield target avatar for 100 shield."
+  },
+  "leave_me_alone_potion": {
+   "title": "Leave-Me-Alone Potion",
+   "description": "Change enemy targeting away from target avatar."
+  },
+  "phoenix_feather": {
+   "title": "Phoenix Feather",
+   "description": "Revive target dead avatar with 20% HP."
+  }
+ },
+ "enemies": {
+  "assassin": "Assassin",
+  "bit_storm": "Bit Storm",
+  "brute": "Brute",
+  "caster": "Caster",
+  "enemy_core": "Enemy Core",
+  "energizer": "Energizer",
+  "data_storm": "Data Storm",
+  "orb": "Orb",
+  "singularity": "Singularity",
+  "the_creator": "The Creator"
+ },
+ "stats": {
+  "constitution": {
+   "title": "Constitution",
+   "description": "Increase max health"
+  },
+  "defence": {
+   "title": "Defence",
+   "description": "Reduce damage taken from attacks"
+  },
+  "dodge": {
+   "title": "Dodge",
+   "description": "Increase chance to dodge attacks, halving the damage taken and gaining a random buff"
+  },
+  "attack": {
+   "title": "Attack",
+   "description": "Increase attack damage"
+  },
+  "accuracy": {
+   "title": "Accuracy",
+   "description": "Increase chance to crit, dealing 50% extra damage and inflicting a random debuff"
+  }
+ },
+ "abilities": {
+  "akane": {
+   "standard": {
+    "name": "Snake Charm",
+    "description": "Gain a buff causing attacks to apply the charmed debuff",
+    "badge_description": "Random chance to apply the charmed debuff on attacks"
+   }
+  },
+  "akira": {
+   "standard": {
+    "name": "Encore",
+    "description": "Akira's next attack inflicts the encore debuff",
+    "badge_description": "Random chance to inflict the encore debuff on attacks"
+   }
+  },
+  "alisa": {
+   "standard": {
+    "name": "Weapon Master",
+    "description": "Get a buff that empowers all offensive artifacts",
+    "badge_description": "Random chance to empower offensive artifacts at beginning of turn"
+   }
+  },
+  "asuka": {
+   "standard": {
+    "name": "Reconnaissance in Force",
+    "description": "Become focused and get the Recon in Force buff",
+    "badge_description": "Random chance to get focused and get the Recon in Force buff"
+   }
+  },
+  "chika": {
+   "standard": {
+    "name": "Crazy Concoction",
+    "description": "Give a random buff to target ally, or a random debuff to target enemy",
+    "badge_description": "Random chance to give another avatar a random buff or an enemy a random debuff"
+   }
+  },
+  "etsuko": {
+   "standard": {
+    "name": "Natural Sprinter",
+    "description": "Move one position forward in the party, and gain a buff to attack and accuracy. Can only be used if there’s an avatar ahead of Etsuko who can swap position.",
+    "badge_description": "Random chance to move forward in the party, and get a buff to attack and accuracy"
+   }
+  },
+  "fira": {
+   "standard": {
+    "name": "Dragon Rage",
+    "description": "Gets a buff that boosts attack heavily if hit",
+    "badge_description": "Random chance to boost attack when hit"
+   }
+  },
+  "fuwagi": {
+   "standard": {
+    "name": "Unlucky Lucky Rabbit",
+    "description": "Greatly increase dodge, but increase the chance of getting targeted by enemy attacks.",
+    "badge_description": "Random chance to greatly increase dodge and chance of getting targeted by enemy attacks"
+   },
+   "traveling_merchant": {
+    "name": "Traveling Store",
+    "description": "Open Fuwagi’s store window, allowing you to spend fragments on power-ups for the party",
+    "badge_description": "Open Fuwagi’s store window for a turn, allowing you to buy a single item"
+   }
+  },
+  "haruki": {
+   "standard": {
+    "name": "Nature Frenzy",
+    "description": "Greatly boost attack, but halve defense and dodge for the duration.",
+    "badge_description": "Random chance to greatly increase attack, but halve defense and dodge for the duration"
+   }
+  },
+  "hibiki": {
+   "standard": {
+    "name": "Deep Dive",
+    "description": "Gain buffs for up to _NUMBER_ of the current songs genres, each boosting damage during those genres.",
+    "badge_description": "Random chance to gain a buff boosting damage during one of the current songs genres"
+   }
+  },
+  "hikari": {
+   "scholar": {
+    "name": "Magical Infusion",
+    "description": "Gain a buff that gives Hikari a random buff each time he lands an attack. The buff lasts until Hikari fails an attack.",
+    "badge_description": "Random chance to gain a buff, that cause successful attacks to grant a random buff. The buff is lost when an attack fails."
+   },
+   "fireman": {
+    "name": "Brave the Flames",
+    "description": "Remove all debuffs, and gain a defence buff",
+    "badge_description": "Random chance to remove all debuffs and gain a defence buff"
+   }
+  },
+  "honoka": {
+   "standard": {
+    "name": "Encyclopedia",
+    "description": "Reveals some of the song info for the current song",
+    "badge_description": "Random chance to reveal some of the info for the current song"
+   },
+   "druid": {
+    "name": "Natures Infusion",
+    "description": "Buff target avatar, increasing their attack and reduce the damage they take from the next by consuming the buff",
+    "badge_description": "Random chance to buff a random avatar, increasing their attack and reducing the next attack damage they take by consuming the buff."
+   }
+  },
+  "kasumi": {
+   "standard": {
+    "name": "Shinobi",
+    "description": "Instantly become hidden",
+    "badge_description": "Random chance to get the hidden buff"
+   }
+  },
+  "katsu": {
+   "standard": {
+    "name": "Luck of the Draw",
+    "description": "Gain a random buff, shield, or heal depending on the situation",
+    "badge_description": "Random chance to get either a random buff, shield or heal depending on the situation"
+   }
+  },
+  "komugi": {
+   "standard": {
+    "name": "Fox Fire",
+    "description": "Gain a buff causing all attacks to apply a random debuff",
+    "badge_description": "Random chance to gain a buff that causes all attacks to inflict a random debuff"
+   },
+   "tribal_sorcerer": {
+    "name": "Fiery Onslaught",
+    "description": "Buff accuracy and cause all attacks to apply the virus debuff, but inflict the virus debuff on Komugi if she fails an attack",
+    "badge_description": "Random chance to get a buff causing all attacks to apply the virus debuff and increase accuracy, but get hit by the virus debuff if you miss an attack"
+   },
+   "pirate": {
+    "name": "Plunder",
+    "description": "Komugi gains a random buff and steals some fragments if she hits with her next attack.",
+    "badge_description": "Random chance to get a random buff and some fragments when you hit an enemy with an attack"
+   }
+  },
+  "kumiko": {
+   "standard": {
+    "name": "Spectral Tricks",
+    "description": "Buff target avatar, causing any attack to inflict 0 damage to them this turn. The negated damage is inflicted next turn if the party guesses wrong",
+    "badge_description": "Random chance to buff an avatar about to be attacked, making it, so they take 0 attack damage this turn, but the blocked damage is returned the next turn if the party guesses wrong."
+   }
+  },
+  "kuriko": {
+   "standard": {
+    "name": "Witches Trickery",
+    "description": "Apply the bewitched debuff on the next attack",
+    "badge_description": "Random chance to apply the bewitched debuff on attacks"
+   },
+   "sorceress": {
+    "name": "Cat of Many Faces",
+    "description": "Transform into target ally for one turn, copying their stats, runes, artifacts, buffs and debuffs. Charged buffs and debuffs aren’t copied",
+    "badge_description": "Random chance to transform into an ally for one turn, copying their stats, runes, artifacts, buffs and debuffs. The ally chosen is based on if defensive or offensive stats are needed, and charged buffs and debuffs aren’t copied"
+   }
+  },
+  "kyouko": {
+   "standard": {
+    "name": "Deep Clean",
+    "description": "Clean away all debuffs from target character",
+    "badge_description": "Random chance to clean all debuffs from the avatar"
+   },
+   "knight": {
+    "name": "Knight's Challenge",
+    "description": "Gain a buff causing all new attacks to target Kyouko",
+    "badge_description": "Random chance to get a buff, causing all new attacks to target the avatar"
+   }
+  },
+  "lilith": {
+   "standard": {
+    "name": "Vampire's Kiss",
+    "description": "Heals Lilith if her next attack kills an enemy",
+    "badge_description": "Random chance to heal when killing an enemy"
+   }
+  },
+  "mao": {
+   "standard": {
+    "name": "Dark Flame Strike",
+    "description": "Increase damage on Mao’s next attack. If it fails, receive two debuffs. Can’t be used during Mao's turn.",
+    "badge_description": "Random chance to increase damage of next attack, but inflicts a debuff if the attack fails"
+   },
+   "demon_lord": {
+    "name": "Dark Contract",
+    "description": "Buff target ally, increasing their damage and resurrecting them if killed. If resurrected, an avatar or enemy must die before the buff expires or they die again.",
+    "badge_description": "Random chance to give an ally the Dark Contract buff, increasing their damage and reviving them if killed, but if revived another avatar or enemy must die before the buff expires, or they die again."
+   }
+  },
+  "marine": {
+   "standard": {
+    "name": "Full Barrage",
+    "description": "Buff attack and accuracy, but gets the focused and exposed debuffs as well.",
+    "badge_description": "Random chance to buff attack and accuracy, but get focused and exposed as well"
+   },
+   "buccaneer": {
+    "name": "Full Charge",
+    "description": "Next attack deals double damage, but gain the Crash debuff at the end of the turn.",
+    "badge_description": "Random chance to have next attack deal double damage, but gain the Crash debuff at the end of the turn."
+   }
+  },
+  "miyu": {
+   "standard": {
+    "name": "Buster",
+    "description": "Charge up during allies' turn to boost the damage of Miyu’s next attack for each turn charged. Moving or taking damage interrupts this ability",
+    "badge_description": "Random chance to start charging up during allies turns, boosting the damage of the next attack. Moving or taking interrupts this ability"
+   },
+   "valkyrie": {
+    "name": "Magical Bombardment",
+    "description": "Miyu’s next attack deals reduced damage, but targets all enemies",
+    "badge_description": "Random chance to make the next attack target all enemies, but deal reduced damage"
+   }
+  },
+  "mizuki": {
+   "standard": {
+    "name": "Fox Charm",
+    "description": "Inflict the charmed debuff on target enemy",
+    "badge_description": "Random chance to inflict the charm debuff on a random enemy"
+   },
+   "high_priest": {
+    "name": "Ice Prison",
+    "description": "Debuff target enemy, skipping all their actions for several turns, while also greatly reducing the attack damage they take.",
+    "badge_description": "Random chance to debuff a random enemy, skipping all their actions for several turns, but greatly reduce damage they take from attacks"
+   }
+  },
+  "naomi": {
+   "standard": {
+    "name": "Tough",
+    "description": "Buff defence and become focused",
+    "badge_description": "Random chance to buff defence and become focused"
+   }
+  },
+  "noel": {
+   "standard": {
+    "name": "Master Detective",
+    "description": "Reveal the length of the answer and _NUMBER_ of its characters",
+    "badge_description": "Random chance to reveal the length of the answer and 2 of its characters"
+   },
+   "brawler": {
+    "name": "Martial Strikes",
+    "description": "Gain a buff boosting attack damage until not landing an attack, the damage boost increasing with each successful attack.",
+    "badge_description": "Random chance to get the Martial Strike buff"
+   }
+  },
+  "riku": {
+   "standard": {
+    "name": "Check Chat",
+    "description": "Riku asks chat for help and receives a bunch of sometimes helpful hints",
+    "badge_description": "Random chance to get hints via chat"
+   }
+  },
+  "ritsu": {
+   "standard": {
+    "name": "In the Rhythm",
+    "description": "Buff attack and dodge. Failing an attack or dodge interrupts this ability",
+    "badge_description": "Random chance to get a buff to attack and dodge, that lasts until a failed attack or getting hit by an undodged attack"
+   },
+   "bard": {
+    "name": "Bards Serenade",
+    "description": "Gives everyone in the party a random buff",
+    "badge_description": "Random chance to give everyone in the party a random buff"
+   }
+  },
+  "sachiko": {
+   "standard": {
+    "name": "Swift Maneuver",
+    "description": "Instantly swap position with target ally",
+    "badge_description": "Random chance to get a buff, allowing to instantly swap position with another avatar"
+   }
+  },
+  "sera": {
+   "standard": {
+    "name": "Angel's Grace",
+    "description": "Shields target ally from harm, the lower their health the stronger the shield",
+    "badge_description": "Random chance to get a buff that shields from harm, the lower their health the stronger the shield"
+   }
+  },
+  "shiina": {
+   "standard": {
+    "name": "Center of Attention",
+    "description": "Change all enemy attack targets to Shiina",
+    "badge_description": "Random chance to change all enemy attacks to equipped avatar"
+   },
+   "cheerleader": {
+    "name": "Cheer!",
+    "description": "Gives a buff that lets Shiina's correct guesses greatly power up the target avatar's stats instead of dealing damage",
+    "badge_description": "Random chance to receive a buff to all stats"
+   }
+  },
+  "yin_yan": {
+   "standard": {
+    "name": "Balance of Force",
+    "description": "Switches between a buff that boosts defense and lowers attack, and a buff that lowers defense and boosts attack",
+    "badge_description": "Random chance to get either a buff that ups attack or a buff that ups defense depending on the situation"
+   }
+  },
+  "yukari": {
+   "standard": {
+    "name": "Nine Lives",
+    "description": "Gain a buff causing the next attack taken to inflict 0 damage, but apply a random debuff instead",
+    "badge_description": "Random chance to gain a buff causing the next attack taken to deal 0 damage, but apply a random debuff instead"
+   }
+  },
+  "yuki": {
+   "standard": {
+    "name": "Present",
+    "description": "Give a random buff to target ally",
+    "badge_description": "Random chance to give another avatar a random buff"
+   }
+  },
+  "yumemi": {
+   "standard": {
+    "name": "Hibernate",
+    "description": "Gain a shield and a buff to defence, but gets hit by the crash debuff",
+    "badge_description": "Random chance to gain a shield and buff to defence, but might get hit by the crash debuff as well"
+   }
+  }
+ },
+ "cdn": {
+  "ability": "https://animemusicquiz.com/cdn/v1/ui/nexus/icons/200px/%7Bfile%7D.webp",
+  "artifact": "https://animemusicquiz.com/cdn/v1/ui/nexus/artifacts/400px/%7Bfile%7D.webp"
+ },
+ "source": "AnimeMusicQuiz 2026-12-09T17:02:19.304Z"
+}

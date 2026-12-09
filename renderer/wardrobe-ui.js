@@ -24,7 +24,8 @@ function statsCard(p, { title = '', note = '' } = {}) {
       <b>${p[id]}${s.unit}</b></div>`).join('')}
     <div class="genres"><span class="glabel">💥 Forces</span>${chips(p.forts, 'good')}${(p.fortsAVenir || []).map(f => `<span class="gchip" title="Débloqué au niveau ${f.niveau}">🔒 ${esc(Wardrobe.genreName(f.genre))} · niv. ${f.niveau}</span>`).join('')}</div>
     <div class="genres"><span class="glabel">⚠️ Faiblesses</span>${chips(p.faibles, 'bad')}</div>
-    ${u ? `<div class="ult-desc"><span class="big">${u.icon}</span><div><b>Ultime : ${esc(u.name)}</b><div class="muted small">${esc(u.desc)}</div></div></div>` : ''}
+    <div class="muted small">PV max : <b>${Math.round(1.1 * p.con + 10)}</b> (1,1 × Constitution + 10, comme dans le Nexus)</div>
+    ${u ? `<div class="ult-desc"><img class="ult-ico" src="../assets/nexus/ultimes/${esc(u.icone)}.webp" alt=""><div><b>Capacité : ${esc(u.nom)}</b> <span class="muted small">· recharge ${u.cd} tours${p.level >= 20 ? ` (${Math.max(1, u.cd - (p.level >= 40 ? 2 : 1))} à ce niveau)` : ''}</span><div class="muted small">${esc(u.desc)}</div></div></div>` : ''}
     ${note ? `<div class="muted small" style="margin-top:6px">${esc(note)}</div>` : ''}
   </div>`;
 }
@@ -190,7 +191,7 @@ function renderWardrobe() {
             : `<button class="btn primary" id="buy" ${why ? 'disabled' : ''}>Acheter · 🎵 ${it.price}</button>`}
         </div>
         ${!owned && why ? `<div class="muted small">${esc(why)}</div>` : ''}
-        ${statsCard(Wardrobe.profile(k, lv.level), { title: `Expédition · ${(Wardrobe.item(k) || { ch: { name: '' } }).ch.name} · niveau ${lv.level}`, note: "Stats du personnage, les mêmes quelle que soit la tenue. Chaque niveau : +1,5 % de Constitution et d'Attaque ; de nouveaux genres forts aux niveaux 20 et 40." })}
+        ${statsCard(Wardrobe.profile(k, lv.level), { title: `Expédition · ${(Wardrobe.item(k) || { ch: { name: '' } }).ch.name} · niveau ${lv.level}`, note: (Wardrobe.profile(k, lv.level).source === 'amq' ? "Stats de cette tenue dans le Nexus d'AnimeMusicQuiz." : "Personnage absent du Nexus d'AnimeMusicQuiz : fiche créée pour AniQuizz, sur la même échelle.") + ' Comme dans le Nexus, le niveau ne change pas les stats : il débloque les autres genres forts et raccourcit la recharge de la capacité.' })}
       </div>
       <div class="card wr-shop">
         <div class="cp-title">${charIcon(showKey(d, W.char), d)}<div><h3>${esc(ch.name)}</h3><span class="muted small">${esc(ch.desc || '')}</span></div></div>

@@ -69,15 +69,15 @@ class Catalogue {
         changed = true;
       }
       // 2 bis. fiches gardées par une ancienne version : relations (1.1.0, saisons, films, OAV
-      // d'une même licence) et genres (forces et faiblesses de l'Expédition)
-      const norel = this.list.filter(a => !Array.isArray(a.rel) || !Array.isArray(a.genres)).map(a => a.id);
+      // d'une même licence), genres et saison de diffusion (forces et faiblesses de l'Expédition)
+      const norel = this.list.filter(a => !Array.isArray(a.rel) || !Array.isArray(a.genres) || typeof a.season !== 'string').map(a => a.id);
       if (norel.length) {
         onProgress({ step: 'Genres, saisons, films et OAV de chaque animé', done: 0, total: norel.length });
         const got = await anilist.cards(norel);
         for (const m of got) this.merge(m);
         // fiche disparue d'AniList : pas de relations
         const seen = new Set(got.map(m => m.id));
-        for (const id of norel) if (!seen.has(id) && this.data.animes[id]) Object.assign(this.data.animes[id], { rel: this.data.animes[id].rel || [], genres: this.data.animes[id].genres || [] });
+        for (const id of norel) if (!seen.has(id) && this.data.animes[id]) Object.assign(this.data.animes[id], { rel: this.data.animes[id].rel || [], genres: this.data.animes[id].genres || [], season: this.data.animes[id].season || '' });
         changed = true;
       }
       // 3. openings / endings

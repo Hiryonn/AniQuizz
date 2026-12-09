@@ -64,7 +64,7 @@ async function gql(query, variables = {}, tries = 3) {
 }
 
 const CARD = `
-  id isAdult format popularity seasonYear synonyms genres
+  id isAdult format popularity season seasonYear synonyms genres
   startDate { year }
   title { romaji english native }
   coverImage { large color }
@@ -100,6 +100,8 @@ function slim(m) {
     cover: (m.coverImage && m.coverImage.large) || '',
     color: (m.coverImage && m.coverImage.color) || '',
     year: m.seasonYear || (m.startDate && m.startDate.year) || null,
+    // saison de diffusion (Winter, Spring, Summer, Fall) : genres forts des tenues de saison
+    season: ({ WINTER: 'Winter', SPRING: 'Spring', SUMMER: 'Summer', FALL: 'Fall' })[m.season] || '',
     format: m.format || '',
     popularity: m.popularity || 0,
     adult: !!m.isAdult,
