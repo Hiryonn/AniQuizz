@@ -463,41 +463,58 @@ function xBar(run) {
 const xHostNote = what => `<div class="muted" style="text-align:center">L'hôte ${what}…</div>`;
 
 /* ------------------------------------- Carte ------------------------------------- */
+// Carte façon donjon du Nexus : cases en losange sur 5 colonnes, l'entrée en bas, le boss en haut,
+// zones de genre en couleur. La carte défile ; elle se cale sur la case où se trouve l'équipe.
+const ZONE_COLORS = { Action: '#ef4444', Adventure: '#f59e0b', Comedy: '#facc15', Drama: '#8b5cf6', Fantasy: '#22c55e', Horror: '#7f1d1d', 'Mahou Shoujo': '#f472b6', Mecha: '#64748b', Music: '#06b6d4', Mystery: '#6366f1', Psychological: '#a855f7', Romance: '#fb7185', 'Sci-Fi': '#0ea5e9', 'Slice of Life': '#84cc16', Sports: '#f97316', Supernatural: '#14b8a6', Thriller: '#475569' };
+const NX_ROW_H = 70;
+function roomIcon(type) {
+  const room = Exp.ROOMS[type] || {};
+  return room.img ? `<img src="${NX_DIR}${room.img}.webp" alt="">` : `<span>${room.icon || '?'}</span>`;
+}
 function xMap() {
   const g = X.game;
   const r = g.state.run;
   const next = Exp.nextRooms(r);
   const rows = r.map.length;
-  const pos = (row, lane) => ({ x: 15 + lane * 35, y: 92 - (row / (rows - 1)) * 84 });
+  const cols = Math.max(3, ...r.map.flat().map(n => n.lane + 1));
+  const H = rows * NX_ROW_H;
+  const px = lane => ((lane + 0.5) / cols) * 500;
+  const py = row => (rows - 1 - row) * NX_ROW_H + NX_ROW_H / 2;
+  const links = (row, n) => {
+    if (row + 1 >= rows) return [];
+    if (Array.isArray(n.out)) return n.out;
+    return r.map[row + 1].filter(b => row + 1 === rows - 1 || Math.abs(n.lane - b.lane) <= 1).map(b => b.lane);
+  };
+  const seen = k => r.visited.includes(`${r.floor}:${k}`);
   let lines = '';
-  for (let row = 0; row < rows - 1; row++) {
-    for (const a of r.map[row]) {
-      for (const b of r.map[row + 1]) {
-        if (row + 1 < rows - 1 && Math.abs(a.lane - b.lane) > 1) continue;
-        const p = pos(row, a.lane), q = pos(row + 1, b.lane);
-        const walked = r.visited.includes(`${r.floor}:${row}:${a.lane}`) && r.visited.includes(`${r.floor}:${row + 1}:${b.lane}`);
-        lines += `<line x1="${p.x}" y1="${p.y}" x2="${q.x}" y2="${q.y}" class="${walked ? 'walked' : ''}"/>`;
-      }
-    }
-  }
-  const nodes = r.map.flatMap((rowList, row) => rowList.map(n => {
-    const p = pos(row, n.lane);
+  r.map.forEach((list, row) => list.forEach(n => links(row, n).forEach(l => {
+    const walked = seen(`${row}:${n.lane}`) && seen(`${row + 1}:${l}`);
+    const open = r.pos && r.pos.row === row && r.pos.lane === n.lane;
+    lines += `<line x1="${px(n.lane)}" y1="${py(row)}" x2="${px(l)}" y2="${py(row + 1)}" class="${walked ? 'walked' : open ? 'open' : ''}"/>`;
+  })));
+  const zones = [...new Set(r.map.flat().map(n => n.genre).filter(Boolean))];
+  const nodes = r.map.flatMap((list, row) => list.map(n => {
     const can = g.isHost && next.some(x => x.row === row && x.lane === n.lane);
     const here = r.pos && r.pos.row === row && r.pos.lane === n.lane;
-    const done = r.visited.includes(`${r.floor}:${row}:${n.lane}`);
-    const room = Exp.ROOMS[n.type];
-    return `<button class="node ${n.type} ${can ? 'can' : ''} ${here ? 'here' : ''} ${done ? 'done' : ''}" style="left:${p.x}%;top:${p.y}%" data-row="${row}" data-lane="${n.lane}" ${can ? '' : 'disabled'} title="${room.name}">${room.icon}</button>`;
+    const done = seen(`${row}:${n.lane}`);
+    const past = r.pos && row <= r.pos.row && !done;
+    const room = Exp.ROOMS[n.type] || { name: n.type };
+    const zc = n.genre ? ZONE_COLORS[n.genre] || '#94a3b8' : '';
+    const tip = `${room.name}${n.genre ? ` · Zone ${Wardrobe.genreName(n.genre)}` : ''}`;
+    return `<button class="nx-tile ${n.type} ${can ? 'can' : ''} ${here ? 'here' : ''} ${done ? 'done' : ''} ${past ? 'past' : ''} ${n.genre ? 'zone' : ''}" style="left:${((n.lane + 0.5) / cols) * 100}%;top:${py(row)}px;${zc ? `--zone:${zc}` : ''}" data-row="${row}" data-lane="${n.lane}" ${can ? '' : 'disabled'} title="${esc(tip)}"><i></i>${roomIcon(n.type)}</button>`;
   })).join('');
+  const types = ['combat', 'evenement', 'atelier', 'boss'].filter(t => r.map.flat().some(n => n.type === t));
   view.innerHTML = `<div class="page exp">
     ${xBar(r)}
     <div class="exp-map-wrap">
-      <div class="card exp-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${lines}</svg>${nodes}</div>
+      <div class="card exp-map nx-map" id="nxMap"><div class="nx-map-in" style="height:${H}px"><svg viewBox="0 0 500 ${H}" preserveAspectRatio="none" style="height:${H}px">${lines}</svg>${nodes}</div></div>
       <div class="card exp-side">
         <h2>Étage ${r.floor} : ${['', 'Les Coulisses', 'Le Studio', 'La Grande Scène'][r.floor] || ''}</h2>
-        <p class="muted" style="line-height:1.5">${g.isHost ? 'Choisis la prochaine salle sur la carte (en bas, le départ ; en haut, le boss).' : "L'hôte choisit la prochaine salle."}</p>
+        <p class="muted" style="line-height:1.5">${g.isHost ? 'Choisis la prochaine case : on monte tout droit ou en diagonale, en suivant les chemins. Le boss attend tout en haut.' : "L'hôte choisit la prochaine case."}</p>
         <div class="party-list">${r.party.map(h => `<div class="pl ${h.ko ? 'ko' : ''}">${heroArt(h.key, 'head', 30)}<div class="grow"><b>${esc(heroLabel(h))}</b>${heroOwner(h) ? ` <span class="muted small">${esc(heroOwner(h))}</span>` : ''}<div class="hp"><i style="width:${(h.hp / h.maxHp) * 100}%"></i></div></div><span class="small">${h.ko ? 'KO' : `${h.hp} / ${h.maxHp}${h.shield ? ` · 🛡️${h.shield}` : ''}`}</span>${h.profile.ultime ? `<span class="nx-mapult ${h.cd > 0 ? 'cd' : ''}" title="${esc(h.profile.ultime.nom)}${h.cd > 0 ? ` : prête dans ${h.cd} tours` : ' : prête'}">${ultImg(h.profile.ultime)}${h.cd > 0 ? `<b>${h.cd}</b>` : ''}</span>` : ''}</div>`).join('')}</div>
-        <div class="legend">${Object.values(Exp.ROOMS).map(x => `<span>${x.icon} ${x.name}</span>`).join('')}</div>
-        <div class="note">Génériques : ${['', 'surtout faciles', 'surtout moyens', 'moyens et difficiles'][r.floor]} ; plus durs contre les élites et le boss.</div>
+        <div class="legend nx-legend">${types.map(t => `<span>${roomIcon(t)} ${esc(Exp.ROOMS[t].name)}</span>`).join('')}</div>
+        ${zones.length ? `<div class="nx-zones"><span class="muted small">Zones de genre (extraits de ce genre de préférence) :</span>${zones.map(z => `<span class="nx-zone" style="--zone:${ZONE_COLORS[z] || '#94a3b8'}">${esc(Wardrobe.genreName(z))}</span>`).join('')}</div>` : ''}
+        <div class="note">Génériques : ${['', 'surtout faciles', 'surtout moyens', 'moyens et difficiles'][r.floor]} ; plus durs contre le boss.</div>
         <div class="actions" style="justify-content:flex-start">
           ${X.mode === 'solo' ? '<button class="btn ghost" id="pause">Sauvegarder et quitter</button>' : '<button class="btn ghost" id="pause">Quitter la room</button>'}
           ${g.isHost ? '<button class="btn ghost" id="giveup">Abandonner</button>' : ''}
@@ -505,28 +522,70 @@ function xMap() {
       </div>
     </div>
   </div>`;
-  view.querySelectorAll('.node.can').forEach(b => { b.onclick = () => g.act('room', { row: +b.dataset.row, lane: +b.dataset.lane }); });
+  view.querySelectorAll('.nx-tile.can').forEach(b => { b.onclick = () => g.act('room', { row: +b.dataset.row, lane: +b.dataset.lane }); });
+  // la carte se cale sur l'équipe (un peu au-dessus du milieu : on voit la suite)
+  const box = $('#nxMap');
+  if (box) box.scrollTop = Math.max(0, py(r.pos ? r.pos.row : 0) - box.clientHeight * 0.65);
   $('#pause').onclick = xLeave;
   const gu = $('#giveup');
   if (gu) gu.onclick = () => { if (confirm("Abandonner l'expédition ? Le score sera quand même compté.")) g.act('giveup'); };
 }
 
 /* -------------------------------- Événement, récompense -------------------------------- */
+let xGiftTimer = null;
 function xEvent() {
   const g = X.game;
-  const e = g.state.run.event;
-  view.innerHTML = `<div class="page exp">${xBar(g.state.run)}
-    <div class="card exp-panel"><div class="big-ico">${e.kind === 'repos' ? '🔥' : '❓'}</div><h2>${e.kind === 'repos' ? 'Repos' : 'Mystère'}</h2><p>${esc(e.text)}</p>
-    <div class="actions" style="justify-content:center">${g.isHost ? '<button class="btn primary big" id="ok">Continuer</button>' : xHostNote('reprend la route')}</div></div></div>`;
-  const ok = $('#ok');
-  if (ok) ok.onclick = () => g.act('event');
+  const run = g.state.run;
+  const e = run.event;
+  clearInterval(xGiftTimer);
+  if (e.kind !== 'evt') {
+    // anciennes salles : repos, mystère
+    view.innerHTML = `<div class="page exp">${xBar(run)}
+      <div class="card exp-panel"><div class="big-ico">${e.kind === 'repos' ? '🔥' : '❓'}</div><h2>${e.kind === 'repos' ? 'Repos' : 'Mystère'}</h2><p>${esc(e.text)}</p>
+      <div class="actions" style="justify-content:center">${g.isHost ? '<button class="btn primary big" id="ok">Continuer</button>' : xHostNote('reprend la route')}</div></div></div>`;
+    const ok = $('#ok');
+    if (ok) ok.onclick = () => g.act('event');
+    return;
+  }
+  const def = Exp.EVENTS[e.id] || {};
+  const q = e.step === 'question' ? e.question : null;
+  const label = o => (q ? Wardrobe.genreName(o.label) : o.label);
+  const opts = (e.options || []).filter(o => !o.hidden);
+  view.innerHTML = `<div class="page exp">${xBar(run)}
+    <div class="card exp-panel nx-event">
+      <div class="nx-event-ico">${def.icon ? nxImg(def.icon) : `<img src="${NX_DIR}cases/event.webp" alt="">`}</div>
+      <div class="muted small">Événement inconnu</div>
+      <h2>${esc(e.title || def.title || 'Événement')}</h2>
+      ${q ? `<div class="nx-gift"><div class="muted small">Question ${q.n} / ${q.total}</div><div class="nx-gift-anime">${esc(q.anime)}</div><div class="nx-gift-time"><i id="giftBar"></i></div></div>` : ''}
+      <p class="nx-event-text">${esc(e.text)}</p>
+      <div class="nx-event-opts">${opts.map(o => `<button class="btn ${o.id === 'ok' ? 'primary big' : o.id === 'ignore' ? 'ghost' : ''}" data-id="${esc(o.id)}" ${o.off || !g.isHost ? 'disabled' : ''}>${esc(label(o))}</button>`).join('')}</div>
+      ${g.isHost ? '' : xHostNote('choisit')}
+    </div></div>`;
+  view.querySelectorAll('.nx-event-opts button[data-id]').forEach(b => { b.onclick = () => { clearInterval(xGiftTimer); g.act('event', { id: b.dataset.id }); }; });
+  // jeu-cadeau : 10 secondes par question ; à zéro, l'hôte envoie « temps écoulé »
+  if (q) {
+    const total = (q.seconds || 10) * 1000;
+    const key = `${q.n}:${q.anime}`;
+    if (X.giftKey !== key) { X.giftKey = key; X.giftT0 = Date.now(); }
+    const t0 = X.giftT0;
+    xGiftTimer = setInterval(() => {
+      const left = Math.max(0, total - (Date.now() - t0));
+      const bar = $('#giftBar');
+      if (bar) bar.style.width = `${(left / total) * 100}%`;
+      if (left <= 0) {
+        clearInterval(xGiftTimer);
+        const cur = g.state.run && g.state.run.event;
+        if (g.isHost && cur && cur.step === 'question' && X.giftKey === key) g.act('event', { id: 'answer:-1' });
+      }
+    }, 100);
+  }
 }
 
 function xReward() {
   const g = X.game;
   const run = g.state.run;
   const rw = run.reward;
-  const title = { combat: 'Victoire !', elite: 'Élite vaincue !', boss: 'Boss vaincu !', tresor: 'Un trésor !', mystere: 'Mystère' }[rw.from] || 'Récompense';
+  const title = { combat: 'Victoire !', elite: 'Élite vaincue !', boss: 'Boss vaincu !', tresor: 'Un trésor !', mystere: 'Mystère', event: 'Un objet !', ring: 'Victoire sur le ring !' }[rw.from] || 'Récompense';
   const pct = Math.round((rw.heal || 0) * 100);
   const sel = X.rewardPick && rw.relics.includes(X.rewardPick) ? X.rewardPick : null;
   const sub = rw.text || (rw.from === 'boss' ? `L'équipe monte à l'étage ${run.floor + 1}, récupère ${pct} % de ses PV et les héros KO se relèvent. Les objets de cet étage sont rendus ; celui que tu choisis maintenant part avec son porteur.` : rw.relics.length ? `Choisis un objet, puis le héros qui le portera jusqu'au boss de l'étage${g.isHost ? '' : " (l'hôte décide)"}.` : '');
@@ -621,7 +680,7 @@ function heroesHtml() {
     const answered = t && t.phase === 'play' && t.answered && t.answered[h.owner] && X.mode === 'room';
     const aimable = aim && aim.kind === 'allie' && !h.ko && !(aim.notSelf && aim.hero === i);
     const shieldPct = h.shield ? Math.min(100, (h.shield / h.maxHp) * 100) : 0;
-    return `<div class="nx-unit hero ${active ? 'active' : ''} ${h.ko ? 'ko' : ''} ${aimable ? 'aimable' : ''} ${hurt && hurt.some(a => a.taken) ? 'shake' : ''}" data-i="${i}" ${aimable ? `data-aim="${i}"` : ''}>
+    return `<div class="nx-unit hero ${active ? 'active' : ''} ${h.ko ? 'ko' : ''} ${h.away ? 'away' : ''} ${aimable ? 'aimable' : ''} ${hurt && hurt.some(a => a.taken) ? 'shake' : ''}" data-i="${i}" ${aimable ? `data-aim="${i}"` : ''}>
       <div class="nx-card">
         ${heroArt(h.key, pose, 150)}
         <div class="pops">${fx.join('')}</div>
@@ -632,7 +691,7 @@ function heroesHtml() {
       </div>
       <div class="nx-plate">
         <span class="nx-head">${heroArt(h.key, 'head', 30)}</span>
-        <span class="nx-hp"><b>${h.ko ? 'KO' : h.hp}</b>${h.shield ? `<em>+${h.shield}</em>` : ''}</span>
+        <span class="nx-hp"><b>${h.away ? 'Au bord du ring' : h.ko ? 'KO' : h.hp}</b>${h.shield ? `<em>+${h.shield}</em>` : ''}</span>
         <span class="nx-name">${esc(heroLabel(h))}</span>
         <i class="nx-bar" style="width:${(h.hp / h.maxHp) * 100}%"></i>
         ${shieldPct ? `<i class="nx-bar shield" style="width:${shieldPct}%"></i>` : ''}
@@ -660,7 +719,7 @@ function foesHtml() {
     const pose = dead ? 'vaincu' : attacking ? 'attaque' : e.cd <= 1 ? 'pret' : 'base';
     const ticks = o ? (o.ticks || []).filter(k => k.enemy === i) : [];
     return `<button class="nx-unit foe ${e.kind} ${dead ? 'dead' : ''} ${c.target === i && !dead ? 'target' : ''} ${hit ? 'hit' : ''} ${attacking ? 'lunge' : ''}" data-i="${i}" ${canTarget && !dead ? '' : 'disabled'} title="${esc(Exp.TRAITS[e.trait] || e.name)}">
-      <div class="nx-card">${enemyArt(e, pose)}<div class="pops">${hit ? `<span class="pop dmg">-${hit.dealt}${hit.crit ? ' ⚡' : ''}</span>` : ''}${ticks.map(k => `<span class="pop dmg">-${k.dmg}</span>`).join('')}</div>${c.target === i && !dead ? '<span class="nx-target">🎯</span>' : ''}${dead ? '' : buffsHtml(e)}</div>
+      <div class="nx-card">${enemyArt(e, pose)}<div class="pops">${hit ? `<span class="pop dmg">-${hit.dealt}${hit.crit ? ' ⚡' : ''}</span>` : ''}${ticks.map(k => `<span class="pop dmg">-${k.dmg}</span>`).join('')}</div>${dead ? '' : buffsHtml(e)}</div>
       <div class="nx-plate">
         <span class="nx-head enemy">${dead ? '✕' : `<b class="nx-cd ${e.cd <= 1 ? 'soon' : ''}" title="Attaque dans ${e.cd} tour${e.cd > 1 ? 's' : ''}">${e.cd}</b>`}</span>
         <span class="nx-hp"><b>${dead ? 0 : e.hp}</b></span>

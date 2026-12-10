@@ -448,10 +448,13 @@ test('expédition : carte, salles accessibles', () => {
   const run = Exp.newRun('barde', 42);
   assert.strictEqual(run.map.length, Exp.ROWS);
   assert.strictEqual(run.map[Exp.ROWS - 1][0].type, 'boss');
-  assert(run.map[0].every(n => n.type === 'combat'));
+  assert.strictEqual(run.map[0].length, 1, "l'entrée seule en bas");
+  assert.strictEqual(run.map[0][0].type, 'entree');
+  assert.deepStrictEqual(run.pos, { row: 0, lane: 2 }, "on part de l'entrée");
+  assert(run.map[1].every(n => n.type === 'combat'), 'premières salles : des rencontres ennemies');
   assert.strictEqual(Exp.nextRooms(run).length, 3);
-  assert.strictEqual(Exp.enter(run, 2, 0), null, 'pas de saut de rangée');
-  assert.strictEqual(Exp.enter(run, 0, 0), 'combat');
+  assert.strictEqual(Exp.enter(run, 3, 2), null, 'pas de saut de rangée');
+  assert.strictEqual(Exp.enter(run, 1, 1), 'combat');
   assert(run.combat && run.combat.enemies.length >= 1 && run.combat.enemies.every(e => e.hp > 0 && e.cd >= 1));
   const g = Exp.newRun('gardien', 1);
   assert.strictEqual(g.party[0].maxHp, 340, 'profil par défaut : Hibiki Standard');
@@ -462,15 +465,113 @@ test('expédition : carte, salles accessibles', () => {
   assert(Exp.makeEnemy(1, 'combat', 0, 1, 'tempete').maxHp < 347, 'moins de PV contre une petite équipe');
 });
 
+test('expédition : carte du Nexus (15 rangées, chemins, cases, zones de genre)', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const run = Exp.newRun({ party: [{ profile: flatProfile() }], seed });
+    const m = run.map;
+    assert.strictEqual(m.length, 15);
+    assert.deepStrictEqual(m[14].map(x => [x.lane, x.type]), [[2, 'boss']]);
+    const types = m.flat().map(x => x.type);
+    assert(types.every(t => ['entree', 'combat', 'evenement', 'atelier', 'boss'].includes(t)), 'seulement les cases du Nexus');
+    assert(types.includes('atelier'), 'au moins un atelier');
+    // chaque case mène au boss, chaque lien monte tout droit ou en diagonale, sans croisement en X
+    for (let r = 0; r < 14; r++) {
+      for (const x of m[r]) {
+        assert(x.out.length >= 1, `case ${r}:${x.lane} sans sortie`);
+        for (const l of x.out) { assert(Math.abs(l - x.lane) <= 1 && m[r + 1].some(y => y.lane === l)); }
+        if (x.out.includes(x.lane - 1)) assert(!(m[r].find(y => y.lane === x.lane - 1) || { out: [] }).out.includes(x.lane), 'croisement');
+      }
+      for (const y of m[r + 1]) assert(m[r].some(x => x.out.includes(y.lane)), `case ${r + 1}:${y.lane} inaccessible`);
+    }
+    const zones = new Set(m.flat().map(x => x.genre).filter(Boolean));
+    assert(zones.size >= 3 && zones.size <= 4, '3 ou 4 zones de genre');
+  }
+  // on monte de case en case jusqu'au boss
+  const run = Exp.newRun({ party: [{ profile: flatProfile() }], seed: 3 });
+  let steps = 0;
+  while (!run.combat || run.combat.kind !== 'boss') {
+    run.combat = null; run.reward = null; run.event = null; run.shop = null;
+    const n = Exp.nextRooms(run);
+    assert(n.length >= 1);
+    Exp.enter(run, n[0].row, n[0].lane);
+    steps++;
+  }
+  assert.strictEqual(steps, 14, '13 salles puis le boss');
+});
+
+test('expédition : événements du Nexus', () => {
+  const mk = () => { const r = Exp.newRun({ party: [{ profile: flatProfile() }, { profile: flatProfile() }, { profile: flatProfile() }], seed: 9 }); r.fragments = 200; return r; };
+  // Territoire ennemi : payer vide la bourse ; ignorer lance un combat contre 4 ennemis
+  let run = mk();
+  Exp.startEvent(run, 'turf');
+  assert(Exp.chooseEvent(run, 'pay'));
+  assert.strictEqual(run.fragments, 0);
+  assert(Exp.chooseEvent(run, 'ok') && !run.event && !run.combat);
+  run = mk(); Exp.startEvent(run, 'turf'); Exp.chooseEvent(run, 'ignore'); Exp.chooseEvent(run, 'ok');
+  assert(run.combat && run.combat.enemies.length === 4);
+  // Boîte à offrandes : refusée sans assez de fragments
+  run = mk(); run.fragments = 10; Exp.startEvent(run, 'offering');
+  assert.strictEqual(Exp.chooseEvent(run, 'pay'), false);
+  // La Déesse : soigne entièrement un héros, même KO
+  run = mk(); run.party[1].ko = true; run.party[1].hp = 0; Exp.startEvent(run, 'goddess');
+  assert(Exp.chooseEvent(run, 'heal:1'));
+  assert(!run.party[1].ko && run.party[1].hp === run.party[1].maxHp);
+  // Chasseuse de raretés et Piédestal : il faut des objets trouvés
+  run = mk();
+  assert.strictEqual(Exp.eventPool(run).hunter, 0);
+  const ids = Object.keys(Exp.RELICS).filter(id => !['noble_favour', 'sealed_watch'].includes(id));
+  run.party[0].items = [ids[0]]; run.party[1].items = [ids[1]]; run.party[2].items = [ids[2]];
+  Exp.startEvent(run, 'hunter');
+  const before = run.fragments;
+  assert(Exp.chooseEvent(run, 'all'));
+  assert(run.fragments > before && run.party.every(h => !h.items.length));
+  Exp.chooseEvent(run, 'ok');
+  assert(run.reward && run.reward.relics.length === 1, 'cadeau : un objet');
+  run = mk(); run.party[0].items = [ids[0]]; Exp.startEvent(run, 'pedestal');
+  assert(Exp.chooseEvent(run, 'place:0'));
+  assert(run.party[0].items.length === 1 && run.party[0].items[0] !== ids[0], "l'objet se transforme");
+  // Cercle de transmutation : fragments contre un objet
+  run = mk(); Exp.startEvent(run, 'circle'); Exp.chooseEvent(run, 'frag'); Exp.chooseEvent(run, 'ok');
+  assert(run.reward && run.fragments === 200 - Exp.VAL.evt.cercleFrag);
+  // Le Ring : un héros seul, les autres reviennent après
+  run = mk(); Exp.startEvent(run, 'ring'); Exp.chooseEvent(run, 'fight:1'); Exp.chooseEvent(run, 'ok');
+  assert(run.combat && run.combat.ring === 1 && run.combat.enemies.length === 1);
+  assert(run.party[0].ko && run.party[0].away && !run.party[1].ko);
+  run.combat.enemies[0].hp = 1;
+  let out;
+  for (let k = 0; k < 20 && run.combat; k++) out = Exp.resolveTurn(run, { ok: true, ms: 1000, level: 'facile', type: 'OP', genres: [] });
+  assert(out.win && run.reward && run.reward.from === 'ring');
+  assert(!run.party[0].ko && !run.party[0].away, 'les autres reviennent');
+  // ring perdu : l'expédition continue
+  run = mk(); Exp.startEvent(run, 'ring'); Exp.chooseEvent(run, 'fight:2'); Exp.chooseEvent(run, 'ok');
+  run.party[2].hp = 1;
+  for (let k = 0; k < 30 && run.combat; k++) out = Exp.resolveTurn(run, { ok: false, ms: 0, level: 'facile', type: 'OP', genres: [] });
+  assert(!run.over && run.party[2].ko && !run.party[0].ko && run.event, 'ring perdu : pas de fin de partie');
+  // Jeu-cadeau : gains qui montent, encaissement
+  run = mk(); run.fragments = 0; Exp.startEvent(run, 'gift');
+  assert(run.event.options.find(o => o.id === 'accept').off, 'pas de questions : pas de jeu');
+  const qs = [1, 2, 3, 4, 5].map(i => ({ anime: 'A' + i, answer: 'Comedy', options: ['Action', 'Comedy', 'Drama', 'Horror'] }));
+  assert(Exp.setGiftQuestions(run, qs));
+  Exp.chooseEvent(run, 'accept');
+  assert.strictEqual(run.event.step, 'question');
+  Exp.chooseEvent(run, 'answer:1');
+  Exp.chooseEvent(run, 'next');
+  Exp.chooseEvent(run, 'answer:1');
+  Exp.chooseEvent(run, 'cash');
+  assert.strictEqual(run.fragments, Exp.VAL.evt.cadeau[1]);
+  // un événement au hasard démarre toujours avec des choix
+  for (let s = 1; s < 40; s++) { const r = mk(); r.seed = s; Exp.startEvent(r); assert(r.event.options.length >= 1 && r.event.text); }
+});
+
 test('expédition : équipe de 4 au plus, ennemis selon la taille de l\'équipe', () => {
   const party = ['a', 'b', 'c', 'd', 'e'].map((o, i) => ({ owner: 'j' + i, player: 'J' + i, profile: flatProfile() }));
   const run = Exp.newRun({ party, seed: 5, room: true });
   assert.strictEqual(run.party.length, Exp.MAX_PARTY, '4 héros au plus');
   assert.deepStrictEqual(run.party.map(h => h.owner), ['j0', 'j1', 'j2', 'j3']);
-  Exp.enter(run, 0, 0);
+  Exp.enter(run, 1, 2);
   assert(run.combat.enemies.length >= 2, 'au moins 2 ennemis contre 4 héros');
   const solo = Exp.newRun({ party: [{ profile: flatProfile() }], seed: 5 });
-  Exp.enter(solo, 0, 0);
+  Exp.enter(solo, 1, 2);
   assert(solo.combat.enemies.length <= 2);
   assert(run.combat.enemies[0].maxHp > Exp.makeEnemy(1, 'combat', 0, 1, run.combat.enemies[0].type).maxHp, 'plus solides contre une grande équipe');
   const b = Exp.makeEnemies({ ...run, floor: 2 }, 'boss');
@@ -718,9 +819,9 @@ test('expédition : fragments, atelier, boutique de Fuwagi', () => {
   assert.strictEqual(run.fragments, before + 150);
   // une salle d'atelier : il faut la quitter avant d'avancer
   const r2 = Exp.newRun('barde', 3);
-  r2.map[0][0].type = 'atelier';
-  assert.strictEqual(Exp.enter(r2, 0, 0), 'atelier');
-  assert(r2.shop && Exp.enter(r2, 1, 0) === null);
+  r2.map[1][0].type = 'atelier';
+  assert.strictEqual(Exp.enter(r2, 1, r2.map[1][0].lane), 'atelier');
+  assert(r2.shop && Exp.enter(r2, 2, r2.map[2][0].lane) === null);
   // Fuwagi marchande : la boutique s'ouvre pendant le combat, on y paie en fragments
   const fk = 'fuwagi/traveling merchant/' + W.CHARACTERS.fuwagi.outfits['traveling merchant'].colors[0].id;
   const fu = fight(Exp.newRun({ seed: 2, party: [{ key: fk, profile: W.profile(fk) }, { profile: flatProfile() }] }), [Exp.makeEnemy(1, 'combat', 0, 2, 'tempete')]);
@@ -864,10 +965,10 @@ test('expédition en room : 4 joueurs au plus, un héros chacun, combat partagé
   assert.deepStrictEqual([...run.party.map(h => h.owner)], ['h', 'g1', 'g2', 'g3']);
   assert.strictEqual(guests[1].state.run.party[1].player, 'G1');
   // un invité ne choisit pas la route ; l'hôte, si
-  guests[0].act('room', { row: 0, lane: 1 });
+  guests[0].act('room', { row: 1, lane: 2 });
   await new Promise(r => setTimeout(r, 30));
-  assert(!run.pos, "seul l'hôte choisit la salle");
-  host.act('room', { row: 0, lane: 1 });
+  assert.strictEqual(run.pos.row, 0, "seul l'hôte choisit la salle");
+  host.act('room', { row: 1, lane: 2 });
   await until(() => run.combat || run.reward || run.over);
   const turns = [];
   guests[2].on('result', t => turns.push(t));
@@ -940,7 +1041,7 @@ test('expédition solo : équipe de 4 héros, une seule réponse, sauvegarde', a
   const run = g.state.run;
   assert.strictEqual(run.party.length, 4);
   assert(run.party.every(h => h.owner === 'moi'));
-  g.act('room', { row: 0, lane: 0 });
+  g.act('room', { row: 1, lane: 1 });
   await until(() => run.over || (run.combat && run.combat.turns >= 3));
   assert(saved && saved.party.length === 4, 'partie sauvegardée');
   const hurt = run.party.some(h => h.hp < h.maxHp) || run.over;

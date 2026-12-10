@@ -21,8 +21,8 @@
 // (dans une fonction : la page charge ce fichier comme un simple script, à côté des autres)
 (function () {
 const FLOORS = 3;
-const ROWS = 6;        // 5 rangées de salles puis le boss
-const LANES = 3;
+const ROWS = 15;       // comme un étage du Nexus : l'entrée, 13 rangées de salles, la salle du boss
+const LANES = 5;       // 5 colonnes ; on monte tout droit ou en diagonale
 const BASE_DURATION = 15; // secondes d'extrait en combat
 const MAX_PARTY = 4;
 const MAX_ITEMS = 3; // objets portés par un héros
@@ -37,11 +37,28 @@ const VAL = {
   bouclier: 0.15,      // boucliers des objets : 15 % des PV max
   cible: 3,            // « Ciblé » : 3 fois plus de chances d'être visé
   // fragments (monnaie du donjon d'AMQ) : gagnés en combat, dépensés dans les ateliers et chez Fuwagi
-  fragments: { combat: 40, elite: 80, boss: 120, pillage: 30, mystere: 60 },
+  fragments: { combat: 40, elite: 80, boss: 120, pillage: 30, mystere: 60, turf: 100, ring: 60 },
   prixObjet: 90,       // objet d'atelier (rare : prixRare)
   prixRare: 150,
   prixSoin: 50,        // soin de 20 % des PV (prix d'AMQ entre deux étages, mode Endless)
   prixFuwagi: 45,      // objet de la boutique de Fuwagi
+  // événements du donjon (AMQ ne montre pas ces valeurs)
+  evt: {
+    bug: 60,               // Objet buggé : fragments attrapés
+    conteneur: [0.3, 0.35], // Conteneur mystère : chance d'objet, puis de rien (le reste : blessure)
+    conteneurDegats: 0.2,  // ... part des PV max perdue
+    offrande: 50,          // Boîte à offrandes : prix
+    offrandeSoin: 0.25,    // ... soin de l'équipe
+    offrandeMalus: 0.1,    // ... PV perdus si on l'ignore
+    vente: 80,             // Chasseuse de raretés : prix d'un objet (rare : venteRare)
+    venteRare: 120,
+    cercleFrag: 60,        // Cercle de transmutation : fragments à poser pour un objet
+    cercleObjet: 110,      // ... fragments contre un objet
+    cercleVie: 0.15,       // ... PV perdus pour un objet rare
+    cadeau: [20, 40, 60, 80, 100], // Jeu-cadeau : gains après chaque bonne réponse
+    cadeauSecondes: 10,
+    ring: 60,              // Le Ring : fragments de la victoire
+  },
 };
 
 // Profil sans tenue (anciennes sauvegardes, tests) : Hibiki Standard
@@ -229,15 +246,22 @@ const FLOOR_POOL = {
   3: ['assassin', 'brute', 'lanceur', 'energiseur', 'tempete'],
 };
 
+// Cases du donjon du Nexus (noms et icônes d'AMQ). Les autres viennent des anciennes cartes.
 const ROOMS = {
-  combat: { name: 'Combat', icon: '⚔️' },
-  elite: { name: 'Élite', icon: '💀' },
-  repos: { name: 'Repos', icon: '🔥' },
-  tresor: { name: 'Trésor', icon: '🎁' },
-  mystere: { name: 'Mystère', icon: '❓' },
-  atelier: { name: 'Atelier', icon: '🛠️' },
-  boss: { name: 'Boss', icon: '👑' },
+  entree: { name: "Entrée de l'étage", icon: '🚪', img: 'cases/entrance' },
+  combat: { name: 'Rencontre ennemie', icon: '⚔️', img: 'cases/enemy' },
+  evenement: { name: 'Événement inconnu', icon: '❓', img: 'cases/event' },
+  atelier: { name: 'Atelier', icon: '🛠️', img: 'cases/store' },
+  boss: { name: 'Salle du boss', icon: '👑', img: 'cases/boss' },
+  // anciennes cartes (sauvegardes d'avant)
+  elite: { name: 'Élite', icon: '💀', old: true },
+  repos: { name: 'Repos', icon: '🔥', old: true },
+  tresor: { name: 'Trésor', icon: '🎁', old: true },
+  mystere: { name: 'Mystère', icon: '❓', old: true },
 };
+
+// Zones de genre du Nexus : chaque étage en a quatre ; les extraits y viennent de préférence du genre
+const ZONE_GENRES = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller'];
 
 function xrng(seed) {
   let s = (seed >>> 0) || 1;
@@ -251,30 +275,106 @@ const pickW = (rand, weights) => {
 };
 
 /* ------------------------------------- Carte ------------------------------------- */
-// map[row] = [{ lane, type }] ; on va d'une salle à une salle de la rangée suivante, voie ±1.
+// Comme le donjon du Nexus : 15 rangées de 5 colonnes, l'entrée en bas au milieu, le boss en haut.
+// Depuis une case, on monte tout droit ou en diagonale (gauche, droite) vers les cases reliées.
+// map[row] = [{ lane, type, genre, out: [colonnes reliées dans la rangée du dessus] }]
+const MID = 2;
 function makeMap(floor, rand) {
-  const map = [];
-  for (let r = 0; r < ROWS - 1; r++) {
-    const row = [];
-    for (let lane = 0; lane < LANES; lane++) {
-      let type;
-      if (r === 0) type = 'combat';
-      else if (r === ROWS - 2) type = pickW(rand, { repos: 5, combat: 3, tresor: 2, atelier: 2 });
-      else type = pickW(rand, { combat: 43, elite: r >= 2 ? 16 : 0, repos: 10, tresor: 8, mystere: 14, atelier: 9 });
-      row.push({ lane, type });
+  const last = ROWS - 1;
+  const cells = {}; // « rangée:colonne » -> case
+  const cell = (r, c) => (cells[`${r}:${c}`] = cells[`${r}:${c}`] || { row: r, lane: c, out: [] });
+  const linked = (r, a, b) => !!cells[`${r}:${a}`] && cells[`${r}:${a}`].out.includes(b);
+  cell(0, MID);
+  // 4 chemins partent de l'entrée (à gauche, tout droit, à droite, puis un au hasard), se croisent et se rejoignent
+  const starts = [-1, 0, 1, [-1, 0, 1][Math.floor(rand() * 3)]];
+  for (const first of starts) {
+    let c = MID;
+    for (let r = 0; r < last - 1; r++) {
+      const left = last - 1 - (r + 1); // rangées restantes avant celle d'avant le boss
+      let opts = r === 0 ? [first] : [-1, 0, 1];
+      opts = opts.filter(d => {
+        const n = c + d;
+        if (n < 0 || n >= LANES) return false;
+        if (Math.abs(n - MID) - 1 > left) return false; // il faut pouvoir rejoindre le boss
+        // pas de chemins qui se croisent en X
+        if (d === 1 && linked(r, c + 1, c)) return false;
+        if (d === -1 && linked(r, c - 1, c)) return false;
+        return true;
+      });
+      if (!opts.length) opts = [Math.sign(MID - c)];
+      const w = opts.map(d => (d === 0 ? 4 : 3));
+      let x = rand() * w.reduce((a, b) => a + b, 0), d = opts[opts.length - 1];
+      for (let k = 0; k < opts.length; k++) { x -= w[k]; if (x < 0) { d = opts[k]; break; } }
+      const from = cell(r, c);
+      if (!from.out.includes(c + d)) from.out.push(c + d);
+      c += d;
+      cell(r + 1, c);
     }
-    if (r > 0 && r < ROWS - 2 && !row.some(x => x.type === 'combat')) row[Math.floor(rand() * LANES)].type = 'combat';
-    map.push(row);
+    const end = cell(last - 1, c);
+    if (!end.out.includes(MID)) end.out.push(MID);
   }
-  map.push([{ lane: 1, type: 'boss' }]);
+  cell(last, MID);
+  // types des cases
+  const list = Object.values(cells);
+  const at = r => list.filter(x => x.row === r);
+  for (const x of list) {
+    if (x.row === 0) x.type = 'entree';
+    else if (x.row === last) x.type = 'boss';
+    else if (x.row === 1) x.type = 'combat';
+    else x.type = rand() < (x.row === last - 1 ? 0.6 : 0.47) ? 'evenement' : 'combat';
+  }
+  // un atelier au milieu de l'étage (parfois deux)
+  const mids = list.filter(x => x.row >= 5 && x.row <= 8);
+  const shop1 = mids[Math.floor(rand() * mids.length)];
+  if (shop1) shop1.type = 'atelier';
+  if (rand() < 0.4) {
+    const far = list.filter(x => x.row >= 3 && x.row <= last - 2 && Math.abs(x.row - shop1.row) >= 3 && x.type !== 'atelier');
+    if (far.length) far[Math.floor(rand() * far.length)].type = 'atelier';
+  }
+  // sur un chemin : jamais plus de trois combats ni de deux événements à la suite
+  const parents = x => list.filter(p => p.row === x.row - 1 && p.out.includes(x.lane));
+  for (let r = 1; r < last; r++) {
+    for (const x of at(r)) {
+      const ps = parents(x);
+      const runC = 1 + Math.max(0, ...ps.map(p => p.runC || 0));
+      const runE = 1 + Math.max(0, ...ps.map(p => p.runE || 0));
+      if (x.type === 'combat' && runC > 3 && runE <= 2) x.type = 'evenement';
+      else if (x.type === 'evenement' && runE > 2) x.type = 'combat';
+      x.runC = x.type === 'combat' ? runC : 0;
+      x.runE = x.type === 'evenement' ? runE : 0;
+    }
+  }
+  // zones de genre : 4 genres, chacun sur un groupe de cases voisines
+  const pool = ZONE_GENRES.slice();
+  const bands = [[2, 4], [5, 7], [8, 10], [11, 12]];
+  const near = x => [...list.filter(y => y.row === x.row + 1 && x.out.includes(y.lane)), ...parents(x)];
+  for (const [a, b] of bands) {
+    const genre = pool.splice(Math.floor(rand() * pool.length), 1)[0];
+    const seeds = list.filter(x => x.row >= a && x.row <= b && !x.genre);
+    if (!seeds.length) continue;
+    const zone = [seeds[Math.floor(rand() * seeds.length)]];
+    const size = 4 + Math.floor(rand() * 4);
+    for (let k = 0; k < zone.length && zone.length < size; k++) {
+      for (const y of near(zone[k])) if (zone.length < size && !y.genre && !zone.includes(y) && y.row > 0 && y.row < last) zone.push(y);
+    }
+    for (const x of zone) x.genre = genre;
+  }
+  const map = [];
+  for (let r = 0; r <= last; r++) map.push(at(r).sort((p, q) => p.lane - q.lane).map(x => ({ lane: x.lane, type: x.type, genre: x.genre || null, out: x.out.slice().sort((p, q) => p - q) })));
   return map;
 }
 
+// Cases où l'on peut aller ensuite (les anciennes cartes, sans liens, suivent l'ancienne règle)
 function nextRooms(run) {
   const map = run.map;
-  if (!run.pos) return map[0].map(x => ({ row: 0, lane: x.lane }));
+  if (!run.pos) {
+    if (map[0].length === 1 && map[0][0].type === 'entree') return [];
+    return map[0].map(x => ({ row: 0, lane: x.lane }));
+  }
   const r = run.pos.row + 1;
   if (r >= map.length) return [];
+  const here = roomAt(run, run.pos.row, run.pos.lane);
+  if (here && Array.isArray(here.out)) return map[r].filter(x => here.out.includes(x.lane)).map(x => ({ row: r, lane: x.lane }));
   if (r === map.length - 1) return [{ row: r, lane: map[r][0].lane }];
   return map[r].filter(x => Math.abs(x.lane - run.pos.lane) <= 1).map(x => ({ row: r, lane: x.lane }));
 }
@@ -346,7 +446,7 @@ function newRun(a, seed = Date.now(), profile = null) {
   party.forEach((h, i) => { h.pos = i; });
   return {
     v: 5, seed: sd, room: !!opts.room, party, relics: [], fragments: 0, shop: null,
-    floor: 1, map: makeMap(1, xrng(sd)), pos: null, visited: [],
+    floor: 1, map: makeMap(1, xrng(sd)), pos: { row: 0, lane: MID }, visited: [`1:0:${MID}`],
     stats: { defeated: 0, elites: 0, bosses: 0, correct: 0, answered: 0, damage: 0 },
     score: 0, used: [], combat: null, reward: null, event: null,
     over: false, won: false, startedAt: Date.now(), rolls: 0,
@@ -469,6 +569,13 @@ function makeEnemies(run, kind) {
   if (kind === 'boss') {
     list.push(makeEnemy(f, 'boss', 0, n));
     if (n >= 3) list.unshift(makeEnemy(f, 'combat', roll(run), n, f >= 2 ? 'brute' : 'energiseur'));
+  } else if (kind === 'ring') {
+    // un noyau ennemi, à la taille d'un seul héros
+    list.push(enemyFrom({ ...ENEMY_TYPES.noyau, type: 'noyau' }, f, 'combat', 1));
+  } else if (kind === 'turf') {
+    // Territoire ennemi : les quatre noyaux du type louche
+    for (let i = 0; i < 4; i++) list.push(makeEnemy(f, 'combat', roll(run), n));
+    list.sort((a, b) => (b.trait === 'protecteur') - (a.trait === 'protecteur'));
   } else if (kind === 'elite') {
     list.push(makeEnemy(f, 'elite', 0, n));
     list.unshift(makeEnemy(f, 'combat', roll(run), n));
@@ -539,6 +646,9 @@ function enter(run, row, lane) {
   const r = roll(run);
   if (room.type === 'combat' || room.type === 'elite' || room.type === 'boss') {
     startCombat(run, room.type);
+    run.combat.zone = room.genre || null;
+  } else if (room.type === 'evenement') {
+    startEvent(run);
   } else if (room.type === 'repos') {
     const healed = healParty(run, 0.3, true);
     run.event = { kind: 'repos', text: `L'équipe se repose au coin du feu : ${healed}.` };
@@ -601,6 +711,334 @@ function mystery(run, r) {
     for (const h of alive(run)) h.hp = Math.max(1, h.hp - Math.round(h.maxHp * 0.1));
     run.reward = { from: 'mystere', relics: relicChoices(run, true, 2), heal: 0, text: 'Un pacte étrange : -10 % de PV pour chaque héros contre un objet rare.' };
   }
+}
+
+/* ----------------------------------- Événements ----------------------------------- */
+// Les « Événements inconnus » du donjon du Nexus (textes d'AMQ, adaptés). Chaque événement a des
+// choix ; certains demandent quel héros agit. run.event = { kind: 'evt', id, step, title, text,
+// options: [{ id, label, off }], data, after } ; after : ce qui suit « Continuer » (objets à
+// choisir, combat). Les valeurs qu'AMQ n'affiche pas sont dans VAL.evt.
+const EVENTS = {
+  turf: { title: 'Territoire ennemi', icon: 'buffs/ExposedDebuff' },
+  glitch: { title: 'Objet buggé', icon: 'buffs/MysteryBuff' },
+  container: { title: 'Conteneur mystère', icon: 'buffs/MysteryBuff' },
+  offering: { title: 'Boîte à offrandes', icon: 'buffs/AngelsGraceBuff' },
+  hunter: { title: 'Chasseuse de raretés', icon: 'buffs/PlunderBuff' },
+  goddess: { title: 'La Déesse', icon: 'buffs/AngelsGraceBuff' },
+  pedestal: { title: 'Le Piédestal', icon: 'buffs/MagicalInfusionBuff' },
+  ring: { title: 'Le Ring', icon: 'buffs/AttackBuff' },
+  circle: { title: 'Cercle de transmutation', icon: 'buffs/DarkContractBuff' },
+  gift: { title: 'Jeu-cadeau : les genres', icon: 'buffs/CheeredBuff' },
+};
+
+// Objets trouvés pendant l'étage (ceux que les héros portent, hors objets de départ)
+const foundItems = run => run.party.flatMap((h, i) => (h.items || []).filter(id => RELICS[id] && !(h.native || []).includes(id)).map(id => ({ id, hero: i })));
+const heroName = h => (h && (h.profile && h.profile.name)) || h.player || 'Le héros';
+const sellPrice = id => (RELICS[id] && RELICS[id].rare ? VAL.evt.venteRare : VAL.evt.vente);
+const heroOpts = (run, prefix, label, pred = h => !h.ko) => run.party.map((h, i) => ({ id: `${prefix}:${i}`, label: label(h), off: !pred(h) }));
+const removeItem = (run, hero, id) => { const h = run.party[hero]; h.items = (h.items || []).filter(x => x !== id); };
+
+/** Événements possibles maintenant (selon les fragments, les objets, les PV). */
+function eventPool(run) {
+  const found = foundItems(run).length;
+  const hurt = run.party.some(h => h.ko || h.hp < h.maxHp);
+  const up = alive(run).length;
+  return {
+    turf: run.fragments >= 20 ? 8 : 0,
+    glitch: 10,
+    container: 10,
+    offering: run.fragments >= VAL.evt.offrande ? 9 : 0,
+    hunter: found ? 8 : 0,
+    goddess: hurt ? 9 : 0,
+    pedestal: found ? 7 : 0,
+    ring: up >= 2 ? 8 : 0,
+    circle: 9,
+    gift: 9,
+  };
+}
+
+/** Ouvre un événement au hasard (ou celui demandé). */
+function startEvent(run, id = null) {
+  const pool = eventPool(run);
+  const ids = Object.keys(pool).filter(k => pool[k] > 0);
+  if (!id) {
+    let x = roll(run) * ids.reduce((a, k) => a + pool[k], 0);
+    id = ids.find(k => (x -= pool[k]) < 0) || ids[0];
+  }
+  run.event = { kind: 'evt', id, step: 'base', title: EVENTS[id].title, text: '', options: [], data: {}, after: null };
+  baseStep(run);
+  return id;
+}
+
+function baseStep(run) {
+  const e = run.event;
+  const d = e.data;
+  const opt = (id, label, off = false) => ({ id, label, off });
+  switch (e.id) {
+    case 'turf':
+      e.text = "Un type louche en costume violet, cheveux verts dressés sur la tête, barre le passage : « Ici, c'est mon territoire. Laisse tous tes fragments et je te laisse passer, sinon tu t'expliques avec mes gars. » Quatre noyaux ennemis flottent à côté de lui.";
+      e.options = [opt('pay', `Payer ${run.fragments} fragments`), opt('ignore', "Ignorer l'avertissement")];
+      break;
+    case 'glitch':
+      e.text = "Une forme étrange flotte au milieu de la salle. Elle clignote : une poignée de fragments, puis un objet… Avec le bon timing, on doit pouvoir en attraper un.";
+      e.options = [opt('frag', 'Attraper les fragments'), opt('item', "Attraper l'objet")];
+      break;
+    case 'container':
+      e.text = d.tries ? 'Le conteneur bugue toujours. On retente ?' : "Un drôle de conteneur trône au centre de la salle, rempli d'objets qui changent sans arrêt : couteaux, braises, fleurs, peluches… De temps en temps, un vrai objet apparaît. Avec du timing et de la chance, on peut l'attraper.";
+      e.options = [...heroOpts(run, 'reach', h => `${heroName(h)} plonge la main`), opt('ignore', 'Ignorer le conteneur')];
+      break;
+    case 'offering':
+      e.text = 'Une boîte à offrandes de sanctuaire, en bois, est posée bizarrement au milieu de la salle.';
+      e.options = [opt('pay', `Jeter ${VAL.evt.offrande} fragments`, run.fragments < VAL.evt.offrande), opt('ignore', 'Ignorer la boîte')];
+      break;
+    case 'hunter': {
+      const list = foundItems(run).slice(0, 3);
+      d.list = list;
+      const names = list.map(x => RELICS[x.id].name);
+      e.text = `Une fille aux cheveux roses en robe de mage blanche se précipite vers l'équipe : « C'est ${names.join(' ? Et ')} ?! Il faut que tu me ${list.length > 1 ? 'les' : 'le'} vendes ! »${list.length > 1 ? " … « Mais je n'ai pas beaucoup de fragments, je ne pourrai en prendre qu'un ! »" : ''}`;
+      e.options = list.map((x, k) => opt(`sell:${k}`, `Vendre ${RELICS[x.id].name} pour ${sellPrice(x.id)} fragments`));
+      if (list.length >= 3) e.options.push(opt('all', `Tout vendre (3 objets) pour ${list.reduce((a, x) => a + sellPrice(x.id), 0)} fragments`));
+      e.options.push(opt('ignore', 'Refuser son offre'));
+      break;
+    }
+    case 'goddess':
+      e.text = "Une fille aux longs cheveux bleus, assise sur un grand fauteuil blanc, accueille l'équipe : « Bienvenue, aventuriers. Approchez, je vais partager mes pouvoirs divins pour vous rétablir. »";
+      e.options = heroOpts(run, 'heal', h => `${heroName(h)} s'avance${h.ko ? ' (KO)' : ` (${h.hp} / ${h.maxHp} PV)`}`, h => h.ko || h.hp < h.maxHp);
+      break;
+    case 'pedestal': {
+      const list = foundItems(run);
+      d.list = list;
+      e.text = "Un piédestal solitaire se dresse au centre de la salle. Quand l'équipe s'approche, certains de ses objets se mettent à briller, comme attirés par lui.";
+      e.options = [...list.map((x, k) => opt(`place:${k}`, `Poser ${RELICS[x.id].name}`)), opt('ignore', 'Ignorer le piédestal')];
+      break;
+    }
+    case 'ring':
+      e.text = "Un type louche, casquette et bandeau sur l'œil, s'approche : « Vous tombez bien, une place vient de se libérer. Quelqu'un veut faire un round sur le ring ? » Un noyau ennemi flotte entre les cordes.";
+      e.options = [...heroOpts(run, 'fight', h => `${heroName(h)} monte sur le ring`), opt('ignore', 'Refuser')];
+      break;
+    case 'circle': {
+      const list = foundItems(run);
+      d.list = list;
+      e.text = "Un cercle mystérieux couvert de symboles occupe le centre de la salle. Une voix résonne : « Pour obtenir quelque chose, il faut céder quelque chose de même valeur. »";
+      e.options = [
+        opt('frag', `Poser ${VAL.evt.cercleFrag} fragments dans le cercle`, run.fragments < VAL.evt.cercleFrag),
+        ...list.slice(0, 3).map((x, k) => opt(`item:${k}`, `Poser ${RELICS[x.id].name} dans le cercle`)),
+        opt('life', 'Entrer dans le cercle'),
+        opt('ignore', 'Contourner le cercle'),
+      ];
+      break;
+    }
+    case 'gift':
+      e.text = "Une fille-lapin aux cheveux bleus accueille l'équipe : « Vous êtes invités à un petit jeu sur les genres ! Je montre un animé et quatre genres : vous avez 10 secondes pour trouver le sien. Chaque bonne réponse fait grimper vos gains ; 5 sur 5, et je vous offre un objet en plus ! »";
+      e.options = [opt('accept', "Accepter l'invitation", !(d.questions && d.questions.length)), opt('ignore', "Refuser l'invitation")];
+      break;
+  }
+}
+
+// Fin d'un événement : texte du résultat, puis « Continuer »
+function doneStep(run, text, after = null) {
+  const e = run.event;
+  e.step = 'done';
+  e.text = text;
+  e.options = [{ id: 'ok', label: 'Continuer' }];
+  e.after = after;
+  e.question = null;
+}
+
+/**
+ * Choisir une option de l'événement en cours. Renvoie true si le choix est valable.
+ * « ok » ferme l'événement (et ouvre ce qui suit : objets à choisir, combat).
+ */
+function chooseEvent(run, optId) {
+  const e = run.event;
+  if (!e || e.kind !== 'evt') { if (e) run.event = null; return !!e; }
+  const o = (e.options || []).find(x => x.id === optId);
+  if (!o || o.off) return false;
+  const [act, arg] = String(optId).split(':');
+  const n = arg != null ? +arg : -1;
+  const h = n >= 0 ? run.party[n] : null;
+  const d = e.data;
+  if (act === 'ok') {
+    const after = e.after;
+    run.event = null;
+    if (after && after.relics && after.relics.length) run.reward = { from: 'event', relics: after.relics, heal: 0, text: after.text || '' };
+    else if (after && after.combat) startCombat(run, after.combat);
+    else if (after && after.ring != null) startRing(run, after.ring);
+    return true;
+  }
+  if (act === 'ignore') {
+    if (e.id === 'turf') return doneStep(run, "« Tu vas le regretter ! » Le type file par la porte pendant que les noyaux ennemis s'activent.", { combat: 'turf' }), true;
+    if (e.id === 'offering') {
+      for (const x of alive(run)) x.hp = Math.max(1, x.hp - Math.round(x.maxHp * VAL.evt.offrandeMalus));
+      return doneStep(run, `L'équipe passe sans s'arrêter. Une vague d'énergie sombre jaillit de la boîte et l'engloutit : chaque héros perd ${Math.round(VAL.evt.offrandeMalus * 100)} % de ses PV.`), true;
+    }
+    const txt = { container: "Trop risqué : l'équipe reprend sa route.", hunter: "« Pas même un seul ? » Elle fait la moue, puis repart en courant : « Pas le temps d'être triste, il y a d'autres objets à trouver ! »", pedestal: "Le prix possible ne vaut pas l'objet : l'équipe continue.", ring: "« C'est pas avec cette attitude que tu gagneras gros », grommelle le type.", circle: "L'équipe contourne largement le cercle, sans prendre de risque.", gift: "« Vous ne voulez vraiment pas jouer ? Vous n'aviez rien à perdre… » La fille-lapin repart, déçue." };
+    return doneStep(run, txt[e.id] || "L'équipe reprend sa route."), true;
+  }
+  switch (e.id) {
+    case 'turf':
+      if (act === 'pay') { const f = run.fragments; run.fragments = 0; doneStep(run, `Le type attrape les ${f} fragments au vol : « Un plaisir de faire affaire avec vous. »`); }
+      break;
+    case 'glitch': {
+      const who = heroName(pick(run, alive(run)));
+      if (act === 'frag') { const f = gainFragments(run, VAL.evt.bug); doneStep(run, `D'un geste décidé, ${who} attrape les fragments juste avant qu'ils changent : +${f} fragments.`); }
+      else doneStep(run, `D'un geste décidé, ${who} attrape l'objet juste avant qu'il change. Il ne bouge plus !`, { relics: relicChoices(run, false, 1), text: "L'objet buggé s'est stabilisé." });
+      break;
+    }
+    case 'container': {
+      if (act !== 'reach' || !h || h.ko) return false;
+      d.tries = (d.tries || 0) + 1;
+      const r = roll(run);
+      if (r < VAL.evt.conteneur[0]) return doneStep(run, `${heroName(h)} attrape quelque chose et sort un objet ! Les objets buggés deviennent bien plus agressifs : personne ne veut retenter.`, { relics: relicChoices(run, false, 1) }), true;
+      if (r < VAL.evt.conteneur[0] + VAL.evt.conteneur[1]) {
+        e.text = `${heroName(h)} fouille le conteneur mais ne trouve rien, et retire sa main. On retente ?`;
+      } else {
+        h.hp = Math.max(0, h.hp - Math.round(h.maxHp * VAL.evt.conteneurDegats));
+        if (h.hp <= 0) { h.ko = true; h.buffs = []; h.shield = 0; }
+        if (!alive(run).length) { run.over = true; run.won = false; return doneStep(run, `${heroName(h)} retire sa main en vitesse, couverte d'égratignures : les objets ont pris des formes moins sympathiques. Plus personne n'est debout, l'expédition s'arrête là.`), true; }
+        e.text = `${heroName(h)} retire sa main en vitesse, couverte d'égratignures : les objets ont pris des formes moins sympathiques (-${Math.round(VAL.evt.conteneurDegats * 100)} % de PV${h.ko ? ', KO' : ''}). On retente ?`;
+      }
+      e.options = [...heroOpts(run, 'reach', x => `${heroName(x)} plonge la main`), { id: 'ignore', label: 'Laisser le conteneur' }];
+      break;
+    }
+    case 'offering': {
+      if (act !== 'pay') return false;
+      run.fragments -= VAL.evt.offrande;
+      const ko = run.party.filter(x => x.ko);
+      const outs = ['rien', 'objet', ko.length ? 'releve' : 'soin', 'soin'];
+      const res = outs[Math.floor(roll(run) * outs.length) % outs.length];
+      if (res === 'rien') doneStep(run, 'Après les fragments, la boîte brille un instant… puis disparaît dans un éclair. Rien.');
+      else if (res === 'objet') doneStep(run, 'Après les fragments, la boîte brille, puis disparaît en laissant un objet à sa place.', { relics: relicChoices(run, false, 1) });
+      else if (res === 'releve') { const x = pick(run, ko); x.ko = false; x.hp = Math.round(x.maxHp * 0.5); doneStep(run, `La boîte enveloppe ${heroName(x)} d'une lumière intense. Quand elle s'éteint, la boîte a disparu et ${heroName(x)} est de nouveau debout (50 % de ses PV).`); }
+      else { const t = healParty(run, VAL.evt.offrandeSoin); doneStep(run, `La boîte baigne l'équipe d'une lumière chaude qui lui rend des forces (${t}), puis disparaît.`); }
+      break;
+    }
+    case 'hunter': {
+      const list = d.list || [];
+      if (act === 'sell') {
+        const x = list[n];
+        if (!x) return false;
+        removeItem(run, x.hero, x.id);
+        const f = gainFragments(run, sellPrice(x.id));
+        doneStep(run, `« Merci, je le garderai précieusement ! » Elle serre ${RELICS[x.id].name} dans ses bras et repart en courant. +${f} fragments.`);
+      } else if (act === 'all' && list.length >= 3) {
+        let f = 0;
+        for (const x of list) { removeItem(run, x.hero, x.id); f += gainFragments(run, sellPrice(x.id)); }
+        doneStep(run, `« Tu me vends les trois ?! Vous êtes géniaux ! Pour vous remercier, prenez ça. » +${f} fragments, et un objet rare en cadeau.`, { relics: relicChoices(run, true, 1), text: 'Le cadeau de la chasseuse de raretés.' });
+      } else return false;
+      break;
+    }
+    case 'goddess': {
+      if (act !== 'heal' || !h) return false;
+      h.ko = false;
+      h.hp = h.maxHp;
+      doneStep(run, `Une lumière divine enveloppe ${heroName(h)} et lui rend toutes ses forces. La déesse grignote déjà un paquet de chips : « Vous êtes encore là ? J'en ai soigné un, ça suffit. Allez, filez. »`);
+      break;
+    }
+    case 'pedestal': {
+      const x = (d.list || [])[n];
+      if (act !== 'place' || !x) return false;
+      removeItem(run, x.hero, x.id);
+      const free = Object.keys(RELICS).filter(id => id !== x.id && !has(run, id) && RELICS[id].rare);
+      const pool = free.length ? free : Object.keys(RELICS).filter(id => id !== x.id && !has(run, id));
+      const nid = pool[Math.floor(roll(run) * pool.length) % pool.length];
+      if (nid && canHold(run, x.hero, nid)) giveRelic(run, x.hero, nid);
+      doneStep(run, `${RELICS[x.id].name} éclate en fragments au-dessus du piédestal, qui se rassemblent aussitôt en un nouvel objet : ${nid ? RELICS[nid].name : 'rien'}${nid ? ` (porté par ${heroName(run.party[x.hero])})` : ''}.`);
+      break;
+    }
+    case 'ring':
+      if (act !== 'fight' || !h || h.ko) return false;
+      doneStep(run, `${heroName(h)} enjambe les cordes. Le noyau ennemi s'active : les autres regardent depuis le bord du ring.`, { ring: n });
+      break;
+    case 'circle': {
+      const list = d.list || [];
+      if (act === 'frag' && run.fragments >= VAL.evt.cercleFrag) {
+        run.fragments -= VAL.evt.cercleFrag;
+        doneStep(run, 'Une lumière aveuglante remplit la salle. Quand elle retombe, le cercle a disparu avec les fragments : un objet est apparu à sa place.', { relics: relicChoices(run, false, 1) });
+      } else if (act === 'item' && list[n]) {
+        const x = list[n];
+        removeItem(run, x.hero, x.id);
+        const f = gainFragments(run, VAL.evt.cercleObjet);
+        doneStep(run, `Une lumière aveuglante remplit la salle. Quand elle retombe, le cercle a disparu avec ${RELICS[x.id].name} : une pile de ${f} fragments est apparue à sa place.`);
+      } else if (act === 'life') {
+        for (const x of alive(run)) x.hp = Math.max(1, x.hp - Math.round(x.maxHp * VAL.evt.cercleVie));
+        doneStep(run, `Une lumière aveuglante remplit la salle et toute l'équipe se sent plus faible (-${Math.round(VAL.evt.cercleVie * 100)} % de PV). Le cercle a disparu : un objet rare est apparu à sa place.`, { relics: relicChoices(run, true, 1) });
+      } else return false;
+      break;
+    }
+    case 'gift':
+      return giftChoice(run, act, arg);
+    default:
+      return false;
+  }
+  return true;
+}
+
+// Jeu-cadeau : 5 questions, gains qui montent, on peut encaisser entre deux questions
+function giftQuestion(run) {
+  const e = run.event;
+  const q = e.data.questions[e.data.at];
+  e.step = 'question';
+  e.question = { anime: q.anime, options: q.options, seconds: VAL.evt.cadeauSecondes, n: e.data.at + 1, total: e.data.questions.length };
+  e.text = `Question ${e.data.at + 1} / ${e.data.questions.length} : quel genre va avec cet animé ?`;
+  e.options = q.options.map((g, k) => ({ id: `answer:${k}`, label: g }));
+  e.options.push({ id: 'answer:-1', label: '(temps écoulé)', hidden: true });
+}
+function giftChoice(run, act, arg) {
+  const e = run.event;
+  const d = e.data;
+  const gains = VAL.evt.cadeau;
+  if (act === 'accept' && d.questions && d.questions.length) { d.at = 0; d.won = 0; giftQuestion(run); return true; }
+  if (act === 'next' && e.step === 'correct') { giftQuestion(run); return true; }
+  if (act === 'cash' && e.step === 'correct') {
+    const f = gainFragments(run, d.won);
+    doneStep(run, `« Un bon joueur sait s'arrêter au bon moment. » La fille-lapin tend les gains : +${f} fragments.`);
+    return true;
+  }
+  if (act === 'answer' && e.step === 'question') {
+    const q = d.questions[d.at];
+    const k = +arg;
+    if (k >= 0 && q.options[k] === q.answer) {
+      d.won = gains[Math.min(d.at, gains.length - 1)];
+      d.at++;
+      if (d.at >= d.questions.length) {
+        const f = gainFragments(run, d.won);
+        doneStep(run, `« Incroyable, 5 sur 5 ! » Elle vous remet les ${f} fragments, et un objet en plus !`, { relics: relicChoices(run, true, 1), text: 'Le prix du jeu-cadeau.' });
+      } else {
+        e.step = 'correct';
+        e.question = null;
+        e.text = `« Bonne réponse ! » ${q.anime} : ${q.answer}. Vos gains montent à ${d.won} fragments. On continue ?`;
+        e.options = [{ id: 'next', label: 'Question suivante' }, { id: 'cash', label: `Encaisser ${d.won} fragments` }];
+      }
+      return true;
+    }
+    doneStep(run, `${k < 0 ? '« Le temps est écoulé ! »' : `« Désolée, ${q.options[k]} n'était pas le bon genre. »`} Pour ${q.anime}, c'était ${q.answer}. Les gains sont perdus… « Bonne chance pour la suite ! »`);
+    return true;
+  }
+  return false;
+}
+
+/** Questions du jeu-cadeau, tirées par la page dans le catalogue : [{ anime, answer, options }]. */
+function setGiftQuestions(run, list) {
+  const e = run.event;
+  if (!e || e.id !== 'gift') return false;
+  e.data.questions = (list || []).filter(q => q && q.anime && q.answer && (q.options || []).includes(q.answer)).slice(0, 5);
+  if (e.step === 'base') baseStep(run);
+  return e.data.questions.length > 0;
+}
+
+// Le Ring : un seul héros se bat, les autres attendent au bord
+function startRing(run, i) {
+  const h = run.party[i];
+  if (!h || h.ko) return;
+  for (const x of run.party) if (x !== h) { x.away = true; x.awayKo = !!x.ko; x.ko = true; }
+  startCombat(run, 'ring');
+  run.combat.ring = i;
+  run.combat.turn = i;
+}
+// Fin du ring : les autres reviennent
+function endRing(run) {
+  for (const x of run.party) if (x.away) { x.ko = !!x.awayKo; delete x.away; delete x.awayKo; }
 }
 
 /* --------------------------------- Places dans l'équipe --------------------------------- */
@@ -967,7 +1405,18 @@ function resolveTurn(run, res) {
   return out;
 }
 
-function endDead(run, out) { out.dead = true; run.over = true; run.won = false; run.combat = null; return out; }
+function endDead(run, out) {
+  // Le Ring perdu : le héros est KO, les autres reprennent la route
+  if (run.combat && run.combat.ring != null) {
+    const c = run.combat;
+    run.combat = null;
+    endRing(run);
+    for (const h of run.party) { h.buffs = []; h.streak = 0; if (!heldBy(run, h, 'energy_jar')) h.shield = 0; }
+    out.ringLost = true;
+    if (alive(run).length) { run.event = { kind: 'evt', id: 'ring', step: 'done', title: EVENTS.ring.title, text: `${heroName(run.party[c.ring])} est mis KO sur le ring. « Pas de chance… » ricane le type à la casquette.`, options: [{ id: 'ok', label: 'Continuer' }], data: {}, after: null }; return out; }
+  }
+  out.dead = true; run.over = true; run.won = false; run.combat = null; return out;
+}
 
 // Fin du tour : durées des bonus et malus, recharges des capacités, Pacte des ténèbres
 function endOfTurn(run) {
@@ -1116,7 +1565,7 @@ function buyFuwagi(run, id, target = null) {
   else if (id === 'potion_bouclier') { const t = ally(target); run.party[t].shield = (run.party[t].shield || 0) + 100; out.shield = 100; out.ally = t; }
   else if (id === 'paix') { const t = ally(target); c.peace = t; out.ally = t; }
   else if (id === 'phenix') {
-    const t = run.party[target] && run.party[target].ko ? target : run.party.findIndex(x => x.ko);
+    const t = run.party[target] && run.party[target].ko && !run.party[target].away ? target : run.party.findIndex(x => x.ko && !x.away);
     if (t < 0) return null;
     const x = run.party[t]; x.ko = false; x.hp = Math.max(1, Math.round(x.maxHp * 0.2)); out.ally = t; out.revive = true;
   }
@@ -1260,6 +1709,7 @@ function win(run) {
   const kind = c.kind;
   run.stats.defeated += c.enemies.length;
   run.combat = null;
+  if (c.ring != null) endRing(run);
   for (const h of run.party) {
     // les bonus et malus s'arrêtent avec le combat ; le Bocal d'énergie garde son bouclier
     h.buffs = [];
@@ -1269,7 +1719,9 @@ function win(run) {
   }
   // fragments de la victoire (Bracelet de prime : +50 %)
   const frag = gainFragments(run, (VAL.fragments[kind] || VAL.fragments.combat) * (has(run, 'bounty_bracelet') ? 1.5 : 1));
-  if (kind === 'elite') { run.stats.elites++; run.score += 150; run.reward = { from: 'elite', relics: relicChoices(run, true), heal: 0, fragments: frag }; }
+  if (kind === 'ring') { run.score += 80; run.reward = { from: 'ring', relics: relicChoices(run, false, 2), heal: 0, fragments: frag, text: `${heroName(run.party[c.ring])} remporte le combat sur le ring !` }; }
+  else if (kind === 'turf') { run.score += 120; run.reward = { from: 'combat', relics: relicChoices(run, true), heal: 0, fragments: frag, text: 'Les quatre noyaux du type louche sont tombés : son butin est à vous.' }; }
+  else if (kind === 'elite') { run.stats.elites++; run.score += 150; run.reward = { from: 'elite', relics: relicChoices(run, true), heal: 0, fragments: frag }; }
   else if (kind === 'boss') {
     run.stats.bosses++;
     run.score += 400 * run.floor;
@@ -1313,12 +1765,13 @@ function takeReward(run, relicId, heroIdx) {
   return true;
 }
 
-function closeEvent(run) { run.event = null; }
+function closeEvent(run) { if (run.event && run.event.kind === 'evt') return chooseEvent(run, 'ok'); run.event = null; return true; }
 
 function nextFloor(run) {
   run.floor++;
   run.map = makeMap(run.floor, xrng((run.seed + run.floor * 7919) >>> 0));
-  run.pos = null;
+  run.pos = { row: 0, lane: MID };
+  run.visited.push(`${run.floor}:0:${MID}`);
 }
 
 function progress(run) {
@@ -1348,6 +1801,6 @@ module.exports = {
   BASE_PROFILE, CAPACITES, hpOf, damageMultiplier, baseDamage, dodgeChance, critChance, heroStats, heroView, abilityCooldown, byLevel,
   makeHero, migrate, makeMap, nextRooms, roomAt, newRun, makeEnemy, makeEnemies, combatLevel, duration,
   enter, relicChoices, resolveTurn, activeHero, setTarget, canUlt, useUlt, defaultTarget, revealHints, clipHints, applyDive,
-  addBuff, buffOf, hasBuff, order, requestMove, cancelMove, openShop, buyShop, healShop, closeShop, buyFuwagi, closeFuwagi, fuwagiPrice, relicPrice, takeReward, closeEvent, nextFloor, progress, finish, useAnime, has, alive, charOf, charTaken,
+  addBuff, buffOf, hasBuff, order, requestMove, cancelMove, openShop, buyShop, healShop, closeShop, buyFuwagi, closeFuwagi, fuwagiPrice, relicPrice, takeReward, closeEvent, EVENTS, startEvent, chooseEvent, setGiftQuestions, eventPool, ZONE_GENRES, nextFloor, progress, finish, useAnime, has, alive, charOf, charTaken,
 };
 })();

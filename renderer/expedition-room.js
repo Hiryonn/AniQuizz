@@ -314,13 +314,19 @@ class ExpRoom {
       Exp.closeShop(run);
       this.sendState(true);
     } else if (p.type === 'room' && !c && !run.reward && !run.event && !run.shop) {
-      if (Exp.enter(run, +p.row, +p.lane)) { this.sendState(true); if (run.combat) this.combatLoop(); }
+      if (Exp.enter(run, +p.row, +p.lane)) {
+        this.sendState(true);
+        if (run.combat) this.combatLoop();
+        else if (run.event && run.event.id === 'gift') this.giftQuestions(run);
+      }
     } else if (p.type === 'reward' && run.reward) {
       if (!Exp.takeReward(run, p.id || null, p.hero)) return;
       this.sendState(true);
     } else if (p.type === 'event' && run.event) {
-      Exp.closeEvent(run);
+      if (!Exp.chooseEvent(run, p.id || 'ok')) return;
       this.sendState(true);
+      if (run.combat) this.combatLoop();
+      else if (run.over) this.finish();
     } else if (p.type === 'next' && this.continueResult) {
       this.continueResult();
     } else if (p.type === 'giveup') {
@@ -376,6 +382,32 @@ class ExpRoom {
     }
   }
 
+  // Jeu-cadeau des genres : 5 animés du catalogue, leur genre et trois genres qu'ils n'ont pas
+  async giftQuestions(run) {
+    const ALL = ['Action', 'Adventure', 'Comedy', 'Drama', 'Fantasy', 'Horror', 'Mahou Shoujo', 'Mecha', 'Music', 'Mystery', 'Psychological', 'Romance', 'Sci-Fi', 'Slice of Life', 'Sports', 'Supernatural', 'Thriller'];
+    const out = [];
+    const players = this.state.players.map(p => ({ uid: p.key, seen: this.seenBy[p.key] || [] }));
+    if (!players.some(p => p.uid === this.me.uid)) players.push({ uid: this.me.uid, seen: this.mySeen });
+    try {
+      for (let attempt = 0; attempt < 4 && out.length < 5 && !this.stopped; attempt++) {
+        const pk = await this.api.pick({ rounds: 8, types: 'both', difficulty: 'facile', discovery: 0.25 }, players);
+        for (const cand of (pk.ok ? pk.data : [])) {
+          if (out.length >= 5 || out.some(q => q.id === cand.animeId)) continue;
+          const info = await this.api.reveal(cand.animeId, cand.slug);
+          const genres = ((info && info.genres) || []).filter(g => ALL.includes(g));
+          if (!genres.length) continue;
+          const answer = genres[Math.floor(Math.random() * genres.length)];
+          const others = ALL.filter(g => !(info.genres || []).includes(g)).sort(() => Math.random() - 0.5).slice(0, 3);
+          if (others.length < 3) continue;
+          const t = info.titles || {};
+          const options = [answer, ...others].sort(() => Math.random() - 0.5);
+          out.push({ id: cand.animeId, anime: t.fr || t.english || t.romaji || '?', answer, options });
+        }
+      }
+    } catch (e) { /* pas de jeu si le catalogue ne répond pas */ }
+    if (run.event && run.event.id === 'gift' && out.length >= 5) { Exp.setGiftQuestions(run, out); this.sendState(true); }
+  }
+
   // Un extrait jouable pour le combat en cours
   async pickClip(run) {
     const c = run.combat;
@@ -386,13 +418,21 @@ class ExpRoom {
       const pk = await this.api.pick(settings, players);
       const list = pk.ok ? pk.data : [];
       const fresh = list.filter(x => !run.used.includes(x.animeId));
+      // zone de genre (comme le Nexus) : un extrait du genre de la zone si possible
+      const zone = c.zone;
+      let fallback = null;
       for (const cand of (fresh.length ? fresh : list)) {
         if (this.stopped) return null;
-        const a = await this.api.audio(cand.animeId, cand.slug);
-        if (!a.ok || !a.data || !a.data.url) continue;
         const info = await this.api.reveal(cand.animeId, cand.slug);
         if (!info) continue;
+        if (zone && !(info.genres || []).includes(zone)) { if (!fallback) fallback = { cand, info }; continue; }
+        const a = await this.api.audio(cand.animeId, cand.slug);
+        if (!a.ok || !a.data || !a.data.url) continue;
         return { cand, audio: a.data, info };
+      }
+      if (fallback) {
+        const a = await this.api.audio(fallback.cand.animeId, fallback.cand.slug);
+        if (a.ok && a.data && a.data.url) return { cand: fallback.cand, audio: a.data, info: fallback.info };
       }
     }
     return null;
