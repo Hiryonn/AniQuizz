@@ -2,8 +2,8 @@
 // d'AnimeMusicQuiz. Seul, on mène jusqu'à 4 héros ; en room, chaque joueur (4 au plus) en amène un.
 // On avance sur une carte (combats, élites, repos, trésors, mystères, boss). En combat, tour par
 // tour : à chaque extrait, c'est le tour d'un héros ; si l'équipe trouve l'animé, il attaque l'ennemi
-// visé. Comme dans le Nexus, chaque ennemi a un compte à rebours qui baisse à chaque extrait :
-// à zéro, il attaque, que l'équipe ait trouvé ou non.
+// visé. Comme dans le Nexus, chaque ennemi a un compte à rebours qui baisse à chaque extrait raté :
+// à zéro, il attaque.
 // Règles pures, partagées par le processus principal (Node, tests) et la page.
 //
 // Ce qui vient d'AMQ (relevé dans le jeu le 9 décembre 2026, et page « Damage » du wiki) :
@@ -1368,11 +1368,13 @@ function resolveTurn(run, res) {
   // Buster : se charge pendant le tour des alliés
   for (const x of alive(run)) { const b = buffOf(x, 'buster'); if (b && x !== h) b.charges = (+b.charges || 0) + 1; }
 
-  // les ennemis : compte à rebours, attaque à zéro
+  // les ennemis : comme dans le Nexus, leur compte à rebours ne baisse que sur une mauvaise réponse
+  // (« ils attaquent après assez de réponses fausses ») ; à zéro, ils attaquent
   const energized = c.enemies.some(x => x.hp > 0 && x.trait === 'energie');
   for (const e of c.enemies) {
     if (e.hp <= 0) continue;
     if (energized && e.trait !== 'energie') addBuff(run, e, 'energise'); else removeBuff(e, 'energise');
+    if (res.ok) continue;
     e.cd--;
     if (e.cd > 0) continue;
     e.cd = e.every;

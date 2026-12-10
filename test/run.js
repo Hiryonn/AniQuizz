@@ -592,10 +592,10 @@ test('expédition : tour par tour, comptes à rebours, cible', () => {
   assert(t1.dealt >= lo && t1.dealt <= hi, '300 contre 300 : entre 116 et 136 (' + t1.dealt + ')');
   assert.strictEqual(e0.hp, e0.maxHp - t1.dealt);
   assert.strictEqual(run.combat.turn, 1);
-  // comme dans le Nexus : l'assassin (compte à 1) attaque même si l'équipe a trouvé
-  assert.strictEqual(t1.attacks.length, 1);
-  assert.strictEqual(t1.attacks[0].enemy, 1);
-  assert.strictEqual(e0.cd, 2, 'le compte à rebours baisse à chaque extrait');
+  // comme dans le Nexus : une bonne réponse ne fait pas avancer les comptes à rebours
+  assert.strictEqual(t1.attacks.length, 0, "l'équipe a trouvé : personne n'attaque");
+  assert.strictEqual(e0.cd, 3, 'le compte à rebours ne baisse que sur un extrait raté');
+  assert.strictEqual(run.combat.enemies[1].cd, 1);
   assert(Exp.setTarget(run, 1));
   const t2 = Exp.resolveTurn(run, { ok: true, genres: [] });
   assert.strictEqual(t2.target, 1);

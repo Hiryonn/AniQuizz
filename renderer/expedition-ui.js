@@ -183,7 +183,7 @@ function xHub() {
   view.innerHTML = `<div class="page exp">
     <section class="hero exp-hero">
       <h1>Expédition</h1>
-      <p>Trois étages, des ennemis de plus en plus coriaces et un boss au bout de chacun. Comme dans le donjon du Nexus d'AnimeMusicQuiz : une équipe de 4 héros au plus, des combats au tour par tour. Trouve l'animé pour que le héros dont c'est le tour attaque. Chaque ennemi a un compte à rebours qui baisse à chaque extrait : à zéro, il attaque.</p>
+      <p>Trois étages, des ennemis de plus en plus coriaces et un boss au bout de chacun. Comme dans le donjon du Nexus d'AnimeMusicQuiz : une équipe de 4 héros au plus, des combats au tour par tour. Trouve l'animé pour que le héros dont c'est le tour attaque. Chaque ennemi a un compte à rebours qui baisse à chaque extrait raté : à zéro, il attaque.</p>
     </section>
     <div class="cols" style="grid-template-columns:1.4fr 1fr">
       <div class="card">
@@ -387,7 +387,9 @@ function xRender() {
   else if (run.shop) screen = 'shop';
   else if (run.event) screen = 'event';
   const t = s.turn;
-  const key = screen === 'combat' ? `combat:${t ? t.i : 0}:${t ? t.phase : 'wait'}` : `${screen}:${run.floor}:${run.pos ? run.pos.row + '.' + run.pos.lane : '-'}${screen === 'shop' ? ':' + (run.fragments || 0) + ':' + run.party.map(h => h.hp + '/' + (h.items || []).length).join(',') : ''}`;
+  const ev = run.event;
+  const evKey = screen === 'event' && ev ? `:${ev.id || ev.kind}:${ev.step || ''}:${ev.text || ''}:${(ev.options || []).map(o => o.id + (o.off ? '-' : '')).join(',')}` : '';
+  const key = screen === 'combat' ? `combat:${t ? t.i : 0}:${t ? t.phase : 'wait'}` : `${screen}:${run.floor}:${run.pos ? run.pos.row + '.' + run.pos.lane : '-'}${screen === 'shop' ? ':' + (run.fragments || 0) + ':' + run.party.map(h => h.hp + '/' + (h.items || []).length).join(',') : ''}${evKey}`;
   if (X.key === key && screen === 'combat') return xUpdateBattle();
   if (X.key === key && screen !== 'combat') return;
   X.key = key;
@@ -721,7 +723,7 @@ function foesHtml() {
     return `<button class="nx-unit foe ${e.kind} ${dead ? 'dead' : ''} ${c.target === i && !dead ? 'target' : ''} ${hit ? 'hit' : ''} ${attacking ? 'lunge' : ''}" data-i="${i}" ${canTarget && !dead ? '' : 'disabled'} title="${esc(Exp.TRAITS[e.trait] || e.name)}">
       <div class="nx-card">${enemyArt(e, pose)}<div class="pops">${hit ? `<span class="pop dmg">-${hit.dealt}${hit.crit ? ' ⚡' : ''}</span>` : ''}${ticks.map(k => `<span class="pop dmg">-${k.dmg}</span>`).join('')}</div>${dead ? '' : buffsHtml(e)}</div>
       <div class="nx-plate">
-        <span class="nx-head enemy">${dead ? '✕' : `<b class="nx-cd ${e.cd <= 1 ? 'soon' : ''}" title="Attaque dans ${e.cd} tour${e.cd > 1 ? 's' : ''}">${e.cd}</b>`}</span>
+        <span class="nx-head enemy">${dead ? '✕' : `<b class="nx-cd ${e.cd <= 1 ? 'soon' : ''}" title="Attaque après ${e.cd} extrait${e.cd > 1 ? 's' : ''} raté${e.cd > 1 ? 's' : ''}">${e.cd}</b>`}</span>
         <span class="nx-hp"><b>${dead ? 0 : e.hp}</b></span>
         <span class="nx-name">${esc(e.name)}</span>
         <i class="nx-bar foe" style="width:${(e.hp / e.maxHp) * 100}%"></i>
