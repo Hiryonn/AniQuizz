@@ -765,9 +765,9 @@ test('expédition : objets d\'AMQ portés par un héros jusqu\'au boss', () => {
   twin.combat.enemies[0].cd = 99;
   assert(Exp.resolveTurn(run, { ok: true, genres: [] }).dealt > Exp.resolveTurn(twin, { ok: true, genres: [] }).dealt);
   // Disque du temps : +5 s
-  assert.strictEqual(Exp.duration(run), Exp.BASE_DURATION);
+  assert.strictEqual(Exp.duration(run), Exp.RATINGS[run.rating].temps);
   run.party[1].items.push('time_disk');
-  assert.strictEqual(Exp.duration(run), Exp.BASE_DURATION + 5);
+  assert.strictEqual(Exp.duration(run), Exp.RATINGS[run.rating].temps + 5);
   // Réceptacle d'âme : revient à la vie une fois
   run.party[0].items.push('soul_container');
   run.party[0].hp = 1;
@@ -946,7 +946,8 @@ test('expédition : la tour (difficultés, étages, règles, Infini)', () => {
   assert.strictEqual(hard.mods.length, Exp.FLOOR_MODS.length);
   assert(hard.party.every(h => h.hp < h.maxHp), "l'équipe commence blessée");
   assert.strictEqual(Exp.maxItems(hard), 3);
-  assert(Exp.duration(hard) < Exp.BASE_DURATION, 'moins de temps pour répondre');
+  assert(Exp.duration(hard) < Exp.RATINGS.facile.temps, 'moins de temps pour répondre');
+  assert.deepStrictEqual(['facile', 'moyen', 'difficile'].map(r => Exp.duration(Exp.newRun({ party: P(), seed: 1, rating: r }))), [30, 25, 20]);
   const easy = Exp.newRun({ party: P(), seed: 7, floor: 1 });
   const e1 = Exp.makeEnemies(easy, 'combat')[0];
   const e14 = Exp.makeEnemies(Exp.newRun({ party: P(), seed: 7, floor: 2 }), 'combat')[0];

@@ -435,9 +435,9 @@ function makeHero({ owner = 'moi', player = '', key = '', profile = null } = {})
 const RATINGS = {
   // chances (%) d'un extrait facile, moyen, difficile, tirées à chaque extrait ; boss : plus durs.
   // Il reste toujours des extraits faciles : personne ne reconnaît que des animés qu'il n'a pas vus.
-  facile: { name: 'Facile', table: [70, 25, 5], boss: [50, 35, 15], score: 1 },
-  moyen: { name: 'Moyen', table: [30, 50, 20], boss: [20, 45, 35], score: 1.25 },
-  difficile: { name: 'Difficile', table: [15, 35, 50], boss: [10, 30, 60], score: 1.5 },
+  facile: { name: 'Facile', table: [70, 25, 5], boss: [50, 35, 15], score: 1, temps: 30 },
+  moyen: { name: 'Moyen', table: [30, 50, 20], boss: [20, 45, 35], score: 1.25, temps: 25 },
+  difficile: { name: 'Difficile', table: [15, 35, 50], boss: [10, 30, 60], score: 1.5, temps: 20 },
 };
 const RATING_ORDER = ['facile', 'moyen', 'difficile'];
 const FLOOR_MODS = [
@@ -687,7 +687,9 @@ function combatLevel(floor, kind, r, rating = null) {
   return tiers[Math.min(2, i + shift)];
 }
 
-function duration(run) { return Math.round((BASE_DURATION + (has(run, 'time_disk') ? 5 : 0)) * (mod(run, 'reduced_guessing_time') ? VAL.tour.temps : 1)); }
+// temps pour répondre : selon la difficulté (Facile 30 s, Moyen 25 s, Difficile 20 s ; anciennes expéditions : 15 s)
+const baseTime = run => (run.mode && run.mode !== 'ancien' && RATINGS[run.rating] ? RATINGS[run.rating].temps : BASE_DURATION);
+function duration(run) { return Math.round((baseTime(run) + (has(run, 'time_disk') ? 5 : 0)) * (mod(run, 'reduced_guessing_time') ? VAL.tour.temps : 1)); }
 
 /** Niveau du prochain extrait (tiré à chaque extrait, avec les chances de la difficulté). */
 function songLevel(run, r = Math.random()) {
