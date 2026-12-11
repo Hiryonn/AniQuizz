@@ -25,7 +25,7 @@ const ROWS = 15;       // comme un étage du Nexus : l'entrée, 13 rangées de s
 const LANES = 5;       // 5 colonnes ; on monte tout droit ou en diagonale
 const BASE_DURATION = 15; // secondes d'extrait en combat
 const MAX_PARTY = 4;
-const MAX_ITEMS = 3; // objets portés par un héros
+const MAX_ITEMS = 5; // objets portés par un héros (3 avec la règle d'étage « 3 objets au plus »)
 
 // Valeurs qu'AMQ n'affiche pas (voir plus haut)
 const VAL = {
@@ -42,6 +42,8 @@ const VAL = {
   prixRare: 150,
   prixSoin: 50,        // soin de 20 % des PV (prix d'AMQ entre deux étages, mode Endless)
   prixFuwagi: 45,      // objet de la boutique de Fuwagi
+  // règles d'étage de la tour (AMQ ne montre pas ces valeurs)
+  tour: { pv: 1.3, degats: 1.25, temps: 0.7, malusEnPlus: 2, bonusEnMoins: 2 },
   // événements du donjon (AMQ ne montre pas ces valeurs)
   evt: {
     bug: 60,               // Objet buggé : fragments attrapés
@@ -424,6 +426,49 @@ function makeHero({ owner = 'moi', player = '', key = '', profile = null } = {})
   return { owner: String(owner), player: String(player || ''), key: String(key || prof.key || ''), role: 'barde', profile: prof, hp, maxHp: hp, shield: 0, buffs: [], cd: 0, streak: 0, ko: false, items: [], native: [], pos: 0 };
 }
 
+
+/* ------------------------------------- La tour ------------------------------------- */
+// Comme le donjon du Nexus : on choisit une difficulté (la difficulté des extraits) et un étage.
+// Finir un étage débloque le suivant dans cette difficulté et les plus faciles (AMQ : « on débloque
+// un étage en finissant le précédent dans la même difficulté ou une plus haute »).
+// Chaque étage au-dessus du 1er ajoute une règle d'AMQ, dans l'ordre de la liste du Nexus.
+const RATINGS = {
+  // chances (%) d'un extrait facile, moyen, difficile, tirées à chaque extrait ; boss : plus durs.
+  // Il reste toujours des extraits faciles : personne ne reconnaît que des animés qu'il n'a pas vus.
+  facile: { name: 'Facile', table: [70, 25, 5], boss: [50, 35, 15], score: 1 },
+  moyen: { name: 'Moyen', table: [30, 50, 20], boss: [20, 45, 35], score: 1.25 },
+  difficile: { name: 'Difficile', table: [15, 35, 50], boss: [10, 30, 60], score: 1.5 },
+};
+const RATING_ORDER = ['facile', 'moyen', 'difficile'];
+const FLOOR_MODS = [
+  { id: 'enemy_hp', text: 'Les ennemis ont plus de PV' },
+  { id: 'enemy_damage', text: 'Les ennemis font plus de dégâts' },
+  { id: 'avatar_debuffs_longer', text: 'Les malus des héros durent plus longtemps' },
+  { id: 'reduced_guessing_time', text: 'Moins de temps pour répondre' },
+  { id: 'crafting_fewer_artifacts', text: "Les ateliers ont moins d'objets" },
+  { id: 'start_damaged', text: "L'équipe commence blessée" },
+  { id: 'avatar_buffs_expire_quicker', text: 'Les bonus des héros durent moins longtemps' },
+  { id: 'enemy_random_buff', text: 'Les ennemis commencent avec un bonus au hasard' },
+  { id: 'enemy_debuffs_shorter', text: 'Les malus des ennemis durent moins longtemps' },
+  { id: 'avatar_max_three_artifacts', text: 'Les héros portent 3 objets au plus' },
+  { id: 'enemies_quicker', text: 'Les ennemis attaquent plus vite' },
+  { id: 'fewer_combat_reward_artifacts', text: "Moins d'objets en récompense des combats" },
+  { id: 'more_enemies', text: "Les rencontres peuvent avoir plus d'ennemis" },
+];
+/** Règles d'un étage de la tour (toutes celles des étages du dessous, plus la sienne). */
+const floorMods = f => FLOOR_MODS.slice(0, Math.max(0, Math.min(FLOOR_MODS.length, f - 1))).map(m => m.id);
+const mod = (run, id) => !!(run && run.mods && run.mods.includes(id));
+const maxItems = run => (mod(run, 'avatar_max_three_artifacts') ? 3 : MAX_ITEMS);
+// Infini (AMQ) : entre deux étages, la moitié des fragments part (taxe d'étage), et chaque héros
+// soit se soigne de 20 %, soit garde un de ses objets ; les autres objets sont perdus
+const INFINI = { taxe: 0.5, soin: 0.2 };
+
+/** Étage le plus haut débloqué pour une difficulté (progression d'un joueur, voir finish). */
+function towerFloor(meta, rating) {
+  const t = (meta && meta.tower) || {};
+  return Math.max(1, +t[rating] || 1);
+}
+
 /**
  * Nouvelle expédition.
  *   newRun({ party: [{ owner, player, key, profile }], seed, room })
@@ -444,9 +489,16 @@ function newRun(a, seed = Date.now(), profile = null) {
   }).slice(0, MAX_PARTY).map(makeHero);
   if (!party.length) party.push(makeHero({}));
   party.forEach((h, i) => { h.pos = i; });
+  const rating = RATINGS[opts.rating] ? opts.rating : 'facile';
+  const mode = opts.mode === 'infini' ? 'infini' : 'standard';
+  const floor = Math.max(1, Math.floor(+opts.floor || 1));
+  const mods = floorMods(floor);
+  // « L'équipe commence blessée »
+  if (mods.includes('start_damaged')) for (const h of party) h.hp = Math.round(h.maxHp * 0.75);
   return {
-    v: 5, seed: sd, room: !!opts.room, party, relics: [], fragments: 0, shop: null,
-    floor: 1, map: makeMap(1, xrng(sd)), pos: { row: 0, lane: MID }, visited: [`1:0:${MID}`],
+    v: 6, seed: sd, room: !!opts.room, party, relics: [], fragments: 0, shop: null,
+    rating, mode, startFloor: floor, cleared: 0, mods,
+    floor, map: makeMap(floor, xrng(sd)), pos: { row: 0, lane: MID }, visited: [`${floor}:0:${MID}`],
     stats: { defeated: 0, elites: 0, bosses: 0, correct: 0, answered: 0, damage: 0 },
     score: 0, used: [], combat: null, reward: null, event: null,
     over: false, won: false, startedAt: Date.now(), rolls: 0,
@@ -460,14 +512,17 @@ function newRun(a, seed = Date.now(), profile = null) {
  */
 function migrate(run, reprofile = null) {
   if (!run || typeof run !== 'object') return run;
-  if (run.v >= 5) return run;
+  if (run.v >= 6) return run;
+  // v5 (expédition de 3 étages, d'avant la tour) : elle se termine comme avant
+  const old = { mode: 'ancien', rating: 'facile', mods: [], startFloor: 1, cleared: 0 };
+  if (run.v === 5) return { ...run, ...old, v: 6 };
   if (!Array.isArray(run.party)) {
     // v2 : un seul héros
     const h = { key: (run.profile && run.profile.key) || '', profile: run.profile, hp: run.hp, maxHp: run.maxHp };
     run = { ...run, party: [h] };
     for (const k of ['hero', 'profile', 'hp', 'maxHp', 'ult', 'guard', 'boost', 'log']) delete run[k];
   }
-  const out = { ...run, v: 5, room: !!run.room, relics: [], combat: null, fragments: 0, shop: null };
+  const out = { ...run, ...old, v: 6, room: !!run.room, relics: [], combat: null, fragments: 0, shop: null };
   out.party = run.party.map(old => {
     const prof = (reprofile && old.key && reprofile(old.key)) || { ...BASE_PROFILE, key: old.key || '' };
     const h = makeHero({ owner: old.owner || 'moi', player: old.player, key: old.key, profile: prof });
@@ -508,6 +563,13 @@ function addBuff(run, u, id, opts = {}) {
   // Écharpe douillette : contre le premier malus commun du combat
   if (def.commun && u.items && hasBuff(u, 'echarpe')) { removeBuff(u, 'echarpe'); return null; }
   const b = { id, tours: opts.tours !== undefined ? opts.tours : def.tours };
+  // règles d'étage : malus des héros plus longs, bonus des héros plus courts, malus des ennemis plus courts
+  if (run && typeof b.tours === 'number' && b.tours > 0) {
+    const hero = run.party.includes(u);
+    if (def.malus && hero && mod(run, 'avatar_debuffs_longer')) b.tours += VAL.tour.malusEnPlus;
+    else if (def.malus && !hero && mod(run, 'enemy_debuffs_shorter')) b.tours = Math.max(1, b.tours - 1);
+    else if (!def.malus && hero && mod(run, 'avatar_buffs_expire_quicker')) b.tours = Math.max(1, b.tours - VAL.tour.bonusEnMoins);
+  }
   for (const k of ['val', 'src', 'genre', 'charges']) if (opts[k] !== undefined) b[k] = opts[k];
   u.buffs = (u.buffs || []).filter(x => !(x.id === id && (id !== 'genre' || x.genre === b.genre)));
   u.buffs.push(b);
@@ -545,16 +607,18 @@ const partyMul = n => 1 + 0.12 * (Math.max(1, n) - 1);
 
 function enemyFrom(base, floor, kind, n) {
   // les PV relevés dans AMQ valent pour une équipe de 4 avatars : moins de héros, moins de PV
-  const scale = (kind === 'boss' ? 1 : 1 + 0.2 * (floor - 1)) * (partyMul(n) / partyMul(MAX_PARTY));
+  // au-dessus du 3e étage, les ennemis continuent de grandir ; les boss reviennent, plus forts
+  const lap = Math.floor((floor - 1) / 3);
+  const scale = (kind === 'boss' ? 1 + 0.3 * lap : 1 + 0.2 * (floor - 1)) * (partyMul(n) / partyMul(MAX_PARTY));
   const hp = Math.round(base.hp * scale);
-  const atk = kind === 'boss' ? base.atk : Math.round(base.atk * (ATK_FLOOR[floor] || ATK_FLOOR[3]));
+  const atk = kind === 'boss' ? Math.round(base.atk * (1 + 0.3 * lap)) : Math.round(base.atk * (ATK_FLOOR[floor] || ATK_FLOOR[3] + 4 * (floor - 3)));
   const def = base.def;
   return { type: base.type, name: base.name, icon: base.icon, img: base.img, kind, hp, maxHp: hp, shield: 0, atk, def, every: base.every, cd: base.every, trait: base.trait || '', buffs: [] };
 }
 
 /** Un ennemi. kind : combat | elite | boss ; r : tirage [0, 1) ; n : taille de l'équipe */
 function makeEnemy(floor, kind, r = 0, n = 1, type = null) {
-  if (kind === 'boss') return enemyFrom({ ...BOSSES[floor] || BOSSES[3], type: 'boss' }, floor, 'boss', n);
+  if (kind === 'boss') return enemyFrom({ ...BOSSES[((floor - 1) % 3) + 1], type: 'boss' }, floor, 'boss', n);
   if (kind === 'elite') return enemyFrom({ ...ENEMY_TYPES.noyau, type: 'noyau' }, floor, 'elite', n);
   const pool = FLOOR_POOL[floor] || FLOOR_POOL[3];
   const t = type || pool[Math.floor(r * pool.length) % pool.length];
@@ -581,13 +645,21 @@ function makeEnemies(run, kind) {
     list.unshift(makeEnemy(f, 'combat', roll(run), n));
     if (n >= 3) list.push(makeEnemy(f, 'combat', roll(run), n));
   } else {
-    const count = n <= 2 ? 1 + (roll(run) < 0.45 ? 1 : 0) : 2 + (roll(run) < 0.4 ? 1 : 0);
+    let count = n <= 2 ? 1 + (roll(run) < 0.45 ? 1 : 0) : 2 + (roll(run) < 0.4 ? 1 : 0);
+    if (mod(run, 'more_enemies') && roll(run) < 0.5) count = Math.min(4, count + 1);
     for (let i = 0; i < count; i++) list.push(makeEnemy(f, 'combat', roll(run), n));
     // la brute se met devant
     list.sort((a, b) => (b.trait === 'protecteur') - (a.trait === 'protecteur'));
   }
+  // règles d'étage de la tour
+  for (const e of list) {
+    if (mod(run, 'enemy_hp')) { e.hp = e.maxHp = Math.round(e.maxHp * VAL.tour.pv); }
+    if (mod(run, 'enemy_damage')) e.atk = Math.round(e.atk * VAL.tour.degats);
+    if (mod(run, 'enemies_quicker')) e.every = Math.max(1, e.every - 1);
+  }
   // les comptes à rebours ne partent pas tous ensemble (comme dans le Nexus)
   list.forEach((e, i) => { e.cd = Math.max(1, e.every - (i % e.every)); });
+  if (mod(run, 'enemy_random_buff')) for (const e of list) randomBuff(run, e);
   for (const e of list) if (e.trait === 'protecteur') addBuff(run, e, 'protecteur');
   return list;
 }
@@ -603,16 +675,27 @@ function enemyDef(c, e) {
 }
 
 // Niveau des génériques d'un combat
-function combatLevel(floor, kind, r) {
-  const shift = kind === 'boss' || kind === 'elite' ? 1 : 0;
+function combatLevel(floor, kind, r, rating = null) {
+  const big = kind === 'boss' || kind === 'elite';
   const tiers = ['facile', 'moyen', 'difficile'];
-  const table = { 1: [70, 30, 0], 2: [20, 60, 20], 3: [0, 45, 55] }[floor] || [0, 45, 55];
+  // la difficulté choisie donne les chances ; les anciennes expéditions suivent l'étage
+  const R = RATINGS[rating];
+  const shift = big && !R ? 1 : 0;
+  const table = R ? (big ? R.boss : R.table) : ({ 1: [70, 30, 0], 2: [20, 60, 20], 3: [0, 45, 55] }[floor] || [0, 45, 55]);
   let x = r * 100, i = 0;
   while (i < 2 && x >= table[i]) { x -= table[i]; i++; }
   return tiers[Math.min(2, i + shift)];
 }
 
-function duration(run) { return BASE_DURATION + (has(run, 'time_disk') ? 5 : 0); }
+function duration(run) { return Math.round((BASE_DURATION + (has(run, 'time_disk') ? 5 : 0)) * (mod(run, 'reduced_guessing_time') ? VAL.tour.temps : 1)); }
+
+/** Niveau du prochain extrait (tiré à chaque extrait, avec les chances de la difficulté). */
+function songLevel(run, r = Math.random()) {
+  const c = run.combat;
+  if (!c) return 'moyen';
+  if (!run.mode || run.mode === 'ancien') return c.level;
+  return combatLevel(run.floor, c.kind, r, run.rating);
+}
 
 const shieldOf = h => Math.round(h.maxHp * VAL.bouclier);
 
@@ -620,7 +703,7 @@ function startCombat(run, kind, ambush = false) {
   const enemies = makeEnemies(run, kind);
   const first = order(run).find(i => !run.party[i].ko);
   run.combat = {
-    kind, enemies, level: combatLevel(run.floor, kind, roll(run)),
+    kind, enemies, level: combatLevel(run.floor, kind, roll(run), run.mode === 'ancien' ? null : run.rating),
     turn: first == null ? 0 : first, target: 0, turns: 0, attacks: 0, ambush, reveal: [], moves: [], fuwagi: null,
   };
   // embuscade : les ennemis frappent plus tôt
@@ -633,6 +716,7 @@ function startCombat(run, kind, ambush = false) {
     if (heldBy(run, h, 'dark_nights_imitation')) h.shield = Math.max(h.shield || 0, shieldOf(h));
     if (heldBy(run, h, 'energy_jar') && !h.jar) { h.shield = (h.shield || 0) + shieldOf(h); h.jar = true; }
   }
+  refreshAims(run);
 }
 
 /** Entrer dans une salle. Renvoie le type de la salle. */
@@ -1146,19 +1230,21 @@ function hurtHero(run, h, dmg) {
   return left;
 }
 
-// Cible d'une attaque ennemie
-function enemyTarget(run, e) {
+// Cible d'une attaque ennemie. peek : seulement regarder (pour l'annoncer), sans rien consommer.
+// Le tirage au hasard est gardé (e.aim) : la cible annoncée est bien celle qui sera frappée.
+function enemyTarget(run, e, peek = false) {
   const team = run.party.map((h, i) => ({ h, i })).filter(x => !x.h.ko && !hasBuff(x.h, 'cache') && !(run.combat.peace === x.i));
   if (!team.length) return -1;
   // Charmé : vise celui qui l'a charmé · Défi du chevalier, Point de mire : vise le héros
   const ch = buffOf(e, 'charme');
   if (ch && team.some(x => x.i === ch.src)) return ch.src;
-  if (e.forced != null && team.some(x => x.i === e.forced)) { const f = e.forced; e.forced = null; return f; }
+  if (e.forced != null && team.some(x => x.i === e.forced)) { const f = e.forced; if (!peek) e.forced = null; return f; }
   const knight = team.find(x => hasBuff(x.h, 'defi'));
   if (knight) return knight.i;
   if (e.trait === 'assassin') return team.reduce((a, b) => (b.h.hp / b.h.maxHp < a.h.hp / a.h.maxHp ? b : a)).i;
   // la brute frappe le héros placé devant
   if (e.trait === 'protecteur') return team.reduce((a, b) => (posOf(run, b.i) < posOf(run, a.i) ? b : a)).i;
+  if (e.aim != null && team.some(x => x.i === e.aim)) { const a = e.aim; if (!peek) e.aim = null; return a; }
   // tirage pondéré : Ciblé, Lapin porte-malheur, Euphonium plus souvent ; Bonnet du lapin moins souvent
   const w = team.map(({ h }) => {
     let x = 1;
@@ -1168,8 +1254,21 @@ function enemyTarget(run, e) {
     return x;
   });
   let r = roll(run) * w.reduce((a, b) => a + b, 0);
-  for (let k = 0; k < team.length; k++) { r -= w[k]; if (r < 0) return team[k].i; }
-  return team[team.length - 1].i;
+  let out = team[team.length - 1].i;
+  for (let k = 0; k < team.length; k++) { r -= w[k]; if (r < 0) { out = team[k].i; break; } }
+  e.aim = peek ? out : null;
+  return out;
+}
+
+/** Annonce la cible de chaque ennemi (e.vise : rang du héros, -2 : toute l'équipe, -1 : personne). */
+function refreshAims(run) {
+  const c = run && run.combat;
+  if (!c) return;
+  for (const e of c.enemies) {
+    if (e.hp <= 0) { e.vise = -1; continue; }
+    const zone = e.trait === 'zone' || (e.trait === 'zone-boss' && (c.attacks + 1) % 2 === 0);
+    e.vise = zone ? -2 : enemyTarget(run, e, true);
+  }
 }
 
 // Une attaque ennemie sur un héros (formule d'AMQ)
@@ -1404,6 +1503,7 @@ function resolveTurn(run, res) {
   if (!aliveEnemies(c).length) { out.win = true; win(run); return out; }
   fixTarget(c);
   nextTurn(run);
+  refreshAims(run);
   return out;
 }
 
@@ -1578,7 +1678,7 @@ function buyFuwagi(run, id, target = null) {
 
 // Atelier (station d'artisanat du Nexus) : objets et soins contre des fragments
 function openShop(run) {
-  const n = 3 + (has(run, 'wise_wolf_pouch') ? 2 : 0);
+  const n = 3 + (has(run, 'wise_wolf_pouch') ? 2 : 0) - (mod(run, 'crafting_fewer_artifacts') ? 1 : 0);
   const free = Object.keys(RELICS).filter(id => !has(run, id));
   const items = [];
   while (items.length < n && free.length) items.push(free.splice(Math.floor(roll(run) * free.length) % free.length, 1)[0]);
@@ -1726,12 +1826,16 @@ function win(run) {
   else if (kind === 'elite') { run.stats.elites++; run.score += 150; run.reward = { from: 'elite', relics: relicChoices(run, true), heal: 0, fragments: frag }; }
   else if (kind === 'boss') {
     run.stats.bosses++;
-    run.score += 400 * run.floor;
+    run.score += Math.round(400 * run.floor * ((RATINGS[run.rating] || RATINGS.facile).score));
+    run.cleared = (run.cleared || 0) + 1;
+    // Standard : l'étage est fini ; Infini : on passe à l'étage suivant (taxe, soin ou objet gardé)
+    if (run.mode === 'standard') { run.over = true; run.won = true; return; }
+    if (run.mode === 'infini') { openNextFloor(run); return; }
     if (run.floor >= FLOORS) { run.over = true; run.won = true; return; }
     run.reward = { from: 'boss', relics: relicChoices(run, true), heal: 0.5, next: true, fragments: frag };
   } else {
     run.score += 50;
-    if (roll(run) < 0.5) run.reward = { from: 'combat', relics: relicChoices(run, false), heal: 0, fragments: frag };
+    if (roll(run) < 0.5) run.reward = { from: 'combat', relics: relicChoices(run, false, mod(run, 'fewer_combat_reward_artifacts') ? 2 : 3), heal: 0, fragments: frag };
     else run.reward = { from: 'combat', relics: [], heal: 0.15, fragments: frag };
   }
 }
@@ -1739,7 +1843,7 @@ function win(run) {
 /** Ce héros peut-il recevoir cet objet ? (debout, de la place, pas déjà le même) */
 function canHold(run, i, id) {
   const h = run.party[i];
-  return !!h && !h.ko && (h.items || []).length < MAX_ITEMS && !(h.items || []).includes(id);
+  return !!h && !h.ko && (h.items || []).length < maxItems(run) && !(h.items || []).includes(id);
 }
 
 // Fin d'étage : les objets trouvés sont rendus
@@ -1769,8 +1873,39 @@ function takeReward(run, relicId, heroIdx) {
 
 function closeEvent(run) { if (run.event && run.event.kind === 'evt') return chooseEvent(run, 'ok'); run.event = null; return true; }
 
+// Infini : écran d'étage suivant
+function openNextFloor(run) {
+  run.combat = null;
+  run.nextFloor = { taxe: Math.floor((run.fragments || 0) * INFINI.taxe), picks: run.party.map(() => null) };
+}
+/**
+ * Infini : passer à l'étage suivant. picks[i] : 'soin' (soigne le héros de 20 %, le relève s'il
+ * était KO) ou l'id d'un objet qu'il garde ; ses autres objets sont perdus. La moitié des fragments part.
+ */
+function goNextFloor(run, picks = []) {
+  const nf = run.nextFloor;
+  if (!nf) return false;
+  run.fragments = Math.max(0, (run.fragments || 0) - nf.taxe);
+  run.party.forEach((h, i) => {
+    const p = picks[i];
+    const keep = p && p !== 'soin' && (h.items || []).includes(p) ? [p] : [];
+    h.items = [...new Set([...(h.native || []), ...keep])];
+    h.jar = false;
+    h.shield = 0;
+    h.buffs = [];
+    if (p === 'soin') {
+      if (h.ko) { h.ko = false; h.hp = 0; }
+      h.hp = Math.min(h.maxHp, h.hp + Math.round(h.maxHp * INFINI.soin));
+    }
+  });
+  run.nextFloor = null;
+  nextFloor(run);
+  return true;
+}
+
 function nextFloor(run) {
   run.floor++;
+  if (run.mode !== 'ancien') run.mods = floorMods(run.floor);
   run.map = makeMap(run.floor, xrng((run.seed + run.floor * 7919) >>> 0));
   run.pos = { row: 0, lane: MID };
   run.visited.push(`${run.floor}:0:${MID}`);
@@ -1791,7 +1926,16 @@ function finish(meta, run) {
   }
   if (run.room) m.roomRuns = (m.roomRuns || 0) + 1;
   m.bestScore = Math.max(m.bestScore, run.score);
-  m.bestFloor = Math.max(m.bestFloor, run.won ? FLOORS + 1 : run.floor);
+  // la tour : finir un étage débloque le suivant, dans cette difficulté et les plus faciles
+  if (run.mode && run.mode !== 'ancien' && run.cleared > 0) {
+    const top = (run.startFloor || 1) + run.cleared; // premier étage pas encore fini
+    m.tower = { ...(m.tower || {}) };
+    const r = RATING_ORDER.indexOf(run.rating);
+    for (let k = 0; k <= Math.max(0, r); k++) m.tower[RATING_ORDER[k]] = Math.max(towerFloor(m, RATING_ORDER[k]), top);
+    m.bestFloor = Math.max(m.bestFloor, top - 1);
+  } else if (run.mode === 'ancien' || !run.mode) {
+    m.bestFloor = Math.max(m.bestFloor, run.won ? FLOORS + 1 : run.floor);
+  }
   return m;
 }
 
@@ -1799,10 +1943,10 @@ function finish(meta, run) {
 function useAnime(run, id) { if (!run.used.includes(id)) run.used.push(id); if (run.used.length > 400) run.used.shift(); }
 
 module.exports = {
-  FLOORS, ROWS, LANES, BASE_DURATION, MAX_PARTY, MAX_ITEMS, VAL, canHold, heldBy, RELICS, FUWAGI, BUFFS, ENEMY_TYPES, BOSSES, TRAITS, ROOMS,
+  FLOORS, ROWS, LANES, BASE_DURATION, MAX_PARTY, MAX_ITEMS, VAL, RATINGS, RATING_ORDER, FLOOR_MODS, INFINI, floorMods, towerFloor, maxItems, goNextFloor, songLevel, canHold, heldBy, RELICS, FUWAGI, BUFFS, ENEMY_TYPES, BOSSES, TRAITS, ROOMS,
   BASE_PROFILE, CAPACITES, hpOf, damageMultiplier, baseDamage, dodgeChance, critChance, heroStats, heroView, abilityCooldown, byLevel,
   makeHero, migrate, makeMap, nextRooms, roomAt, newRun, makeEnemy, makeEnemies, combatLevel, duration,
   enter, relicChoices, resolveTurn, activeHero, setTarget, canUlt, useUlt, defaultTarget, revealHints, clipHints, applyDive,
-  addBuff, buffOf, hasBuff, order, requestMove, cancelMove, openShop, buyShop, healShop, closeShop, buyFuwagi, closeFuwagi, fuwagiPrice, relicPrice, takeReward, closeEvent, EVENTS, startEvent, chooseEvent, setGiftQuestions, eventPool, ZONE_GENRES, nextFloor, progress, finish, useAnime, has, alive, charOf, charTaken,
+  addBuff, buffOf, hasBuff, order, refreshAims, requestMove, cancelMove, openShop, buyShop, healShop, closeShop, buyFuwagi, closeFuwagi, fuwagiPrice, relicPrice, takeReward, closeEvent, EVENTS, startEvent, chooseEvent, setGiftQuestions, eventPool, ZONE_GENRES, nextFloor, progress, finish, useAnime, has, alive, charOf, charTaken,
 };
 })();

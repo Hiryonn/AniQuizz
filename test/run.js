@@ -612,6 +612,22 @@ test('expédition : tour par tour, comptes à rebours, cible', () => {
   assert(run.over && !run.won && run.party.every(h => h.ko));
 });
 
+test('expédition : la cible annoncée est celle qui est frappée', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const party = ['a', 'b', 'c'].map(o => ({ owner: o, profile: flatProfile() }));
+    const run = fight(Exp.newRun({ party, seed }), [Exp.makeEnemy(1, 'combat', 0, 3, 'tempete'), Exp.makeEnemy(1, 'combat', 0, 3, 'assassin')]);
+    for (const e of run.combat.enemies) e.cd = 1;
+    run.party[seed % 3].hp = 100;
+    Exp.refreshAims(run);
+    const said = run.combat.enemies.map(e => e.vise);
+    assert(said.every(v => v >= 0 && v < 3), 'chaque ennemi annonce un héros');
+    Exp.refreshAims(run);
+    assert.deepStrictEqual(run.combat.enemies.map(e => e.vise), said, "l'annonce ne change pas sans raison");
+    const out = Exp.resolveTurn(run, { ok: false, genres: [] });
+    for (const a of out.attacks) assert.strictEqual(a.hero, said[a.enemy], 'frappe le héros annoncé');
+  }
+});
+
 test('expédition : genres forts et faibles, esquive, critique, défense', () => {
   const mk = (prof, seed = 5) => fight(Exp.newRun('barde', seed, prof), [Exp.makeEnemy(1, 'combat', 0, 1, 'tempete')]);
   // genre fort : +20 % (même tirage pour comparer)
@@ -764,8 +780,8 @@ test('expédition : objets d\'AMQ portés par un héros jusqu\'au boss', () => {
   run.reward = { from: 'tresor', relics: ['stone_mask', 'sugoi_bun', 'sealed_watch'], heal: 0 };
   assert(Exp.takeReward(run, 'sugoi_bun', 1));
   assert.deepStrictEqual(run.party[1].items, ['time_disk', 'sugoi_bun']);
-  run.party[1].items.push('stone_mask');
-  assert(!Exp.canHold(run, 1, 'corruption_seal'), 'déjà 3 objets');
+  run.party[1].items.push('stone_mask', 'comfy_scarf', 'legends_shield');
+  assert(!Exp.canHold(run, 1, 'corruption_seal'), 'déjà 5 objets');
   run.reward = { from: 'tresor', relics: ['corruption_seal'], heal: 0 };
   assert.strictEqual(Exp.takeReward(run, 'corruption_seal', 1), false);
   // boss : les objets de l'étage sont rendus, l'objet du boss part à l'étage suivant
@@ -885,8 +901,9 @@ test('expédition : victoire, récompenses, étages, records', () => {
   assert.strictEqual(run.stats.elites, 1);
   Exp.takeReward(run, run.reward.relics[0] || null);
   assert(!run.reward);
-  // boss : étage suivant, soins, héros KO relevés
+  // anciennes expéditions (3 étages) : boss, étage suivant, soins, héros KO relevés
   const b = fight(Exp.newRun({ party: [{ profile: flatProfile() }, { profile: flatProfile() }], seed: 11 }), [Exp.makeEnemy(1, 'boss', 0, 2)], { kind: 'boss' });
+  b.mode = 'ancien';
   b.party[1].ko = true; b.party[1].hp = 0; b.party[0].hp = 40;
   b.combat.enemies[0].cd = 99;
   while (b.combat) { b.combat.enemies[0].cd = 99; Exp.resolveTurn(b, { ok: true, genres: [] }); }
@@ -895,7 +912,7 @@ test('expédition : victoire, récompenses, étages, records', () => {
   assert.strictEqual(b.floor, 2);
   assert(b.party[0].hp > 40 && !b.party[1].ko && b.party[1].hp > 0);
   const w = fight(Exp.newRun('barde', 9, flatProfile()), [Exp.makeEnemy(3, 'boss', 0, 1)], { kind: 'boss' });
-  w.floor = 3;
+  w.floor = 3; w.mode = 'ancien';
   while (!w.over) { if (w.combat) w.combat.enemies[0].cd = 99; Exp.resolveTurn(w, { ok: true, genres: [] }); }
   assert(w.won);
   const meta = Exp.finish({}, w);
@@ -907,6 +924,57 @@ test('expédition : victoire, récompenses, étages, records', () => {
   assert.strictEqual(Exp.combatLevel(3, 'boss', 0.9), 'difficile');
 });
 
+test('expédition : la tour (difficultés, étages, règles, Infini)', () => {
+  const P = () => [{ profile: flatProfile() }, { profile: flatProfile() }];
+  // Standard : un étage ; battre le boss finit l'expédition et débloque l'étage suivant
+  const st = Exp.newRun({ party: P(), seed: 5, rating: 'moyen', floor: 1 });
+  assert.strictEqual(st.mode, 'standard');
+  assert.deepStrictEqual(st.mods, [], "l'étage 1 n'a pas de règle en plus");
+  fight(st, [Exp.makeEnemy(1, 'boss', 0, 2)], { kind: 'boss' });
+  while (!st.over) { if (st.combat) st.combat.enemies[0].cd = 99; Exp.resolveTurn(st, { ok: true, genres: [] }); }
+  assert(st.won && st.cleared === 1);
+  let meta = Exp.finish({}, st);
+  assert.strictEqual(Exp.towerFloor(meta, 'moyen'), 2);
+  assert.strictEqual(Exp.towerFloor(meta, 'facile'), 2, 'les difficultés plus faciles aussi');
+  assert.strictEqual(Exp.towerFloor(meta, 'difficile'), 1, 'pas les plus dures');
+  // perdre ne débloque rien
+  meta = Exp.finish(meta, { ...Exp.newRun({ party: P(), seed: 6, rating: 'difficile' }), over: true });
+  assert.strictEqual(Exp.towerFloor(meta, 'difficile'), 1);
+  // les règles s'ajoutent étage par étage
+  assert.deepStrictEqual(Exp.floorMods(3), ['enemy_hp', 'enemy_damage']);
+  const hard = Exp.newRun({ party: P(), seed: 7, floor: 14 });
+  assert.strictEqual(hard.mods.length, Exp.FLOOR_MODS.length);
+  assert(hard.party.every(h => h.hp < h.maxHp), "l'équipe commence blessée");
+  assert.strictEqual(Exp.maxItems(hard), 3);
+  assert(Exp.duration(hard) < Exp.BASE_DURATION, 'moins de temps pour répondre');
+  const easy = Exp.newRun({ party: P(), seed: 7, floor: 1 });
+  const e1 = Exp.makeEnemies(easy, 'combat')[0];
+  const e14 = Exp.makeEnemies(Exp.newRun({ party: P(), seed: 7, floor: 2 }), 'combat')[0];
+  assert(e14.maxHp > e1.maxHp, 'plus de PV aux étages du dessus');
+  // la difficulté choisit les extraits
+  assert.strictEqual(Exp.combatLevel(9, 'combat', 0.1, 'facile'), 'facile');
+  assert.strictEqual(Exp.combatLevel(1, 'combat', 0.9, 'difficile'), 'difficile');
+  assert.strictEqual(Exp.combatLevel(1, 'combat', 0.05, 'difficile'), 'facile', 'des faciles passent aussi en Difficile');
+  assert.strictEqual(Exp.combatLevel(1, 'boss', 0.05, 'difficile'), 'facile');
+  // Infini : taxe de 50 %, soin de 20 % ou un objet gardé
+  const inf = Exp.newRun({ party: P(), seed: 8, mode: 'infini', floor: 2 });
+  inf.fragments = 101;
+  inf.party[0].items = ['stone_mask', 'sugoi_bun'];
+  inf.party[1].hp = 100;
+  fight(inf, [Exp.makeEnemy(2, 'boss', 0, 2)], { kind: 'boss' });
+  while (inf.combat) { inf.combat.enemies[0].cd = 99; Exp.resolveTurn(inf, { ok: true, genres: [] }); }
+  assert(!inf.over && inf.nextFloor, "écran de l'étage suivant");
+  const before = inf.fragments;
+  assert(Exp.goNextFloor(inf, ['sugoi_bun', 'soin']));
+  assert.strictEqual(inf.floor, 3);
+  assert.strictEqual(inf.fragments, before - Math.floor(before / 2));
+  assert.deepStrictEqual(inf.party[0].items, ['sugoi_bun'], 'un seul objet gardé');
+  assert.strictEqual(inf.party[1].hp, 100 + Math.round(inf.party[1].maxHp * 0.2));
+  assert.deepStrictEqual(inf.mods, Exp.floorMods(3));
+  meta = Exp.finish({}, { ...inf, over: true });
+  assert.strictEqual(Exp.towerFloor(meta, 'facile'), 3, "l'étage 2 fini en Infini débloque le 3");
+});
+
 test('expédition : anciennes sauvegardes reprises avec les stats d\'AMQ', () => {
   const old = { v: 4, seed: 4, room: false, relics: ['bouclier'], floor: 2, map: Exp.makeMap(2, () => 0.3), pos: null, visited: [],
     party: [{ owner: 'moi', key: 'hibiki/standard/rouge', profile: { con: 130 }, hp: 65, maxHp: 130, ult: 30, items: ['melomane'] }, { owner: 'moi', key: 'miyu/standard/rose', hp: 0, maxHp: 90, ko: true }],
@@ -914,14 +982,15 @@ test('expédition : anciennes sauvegardes reprises avec les stats d\'AMQ', () =>
     combat: { kind: 'combat', enemies: [{ name: 'Slime', hp: 20, maxHp: 60, atk: 12 }], turn: 0, target: 0 }, reward: null, event: null, over: false, won: false, rolls: 3 };
   const W = require('../src/wardrobe');
   const run = Exp.migrate(old, k => W.profile(k, 1));
-  assert.strictEqual(run.v, 5);
+  assert.strictEqual(run.v, 6);
+  assert.strictEqual(run.mode, 'ancien', 'elle finit comme avant (3 étages)');
   assert.strictEqual(run.party[0].maxHp, 340);
   assert.strictEqual(run.party[0].hp, 170, 'même part de PV');
   assert(run.party[1].ko);
   assert.deepStrictEqual(run.party[0].items, [], 'les anciens objets disparaissent');
   assert.strictEqual(run.combat, null, 'le combat en cours est abandonné');
   assert.strictEqual(run.score, 300);
-  assert.strictEqual(Exp.migrate(run), run, 'une sauvegarde v5 ne bouge pas');
+  assert.strictEqual(Exp.migrate(run), run, 'une sauvegarde v6 ne bouge pas');
 });
 
 function loadExpRoom() {

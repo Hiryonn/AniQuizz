@@ -55,7 +55,7 @@ async function openExpedition(join) {
   if (!keys.length) { const eq = (X.wr && X.wr.equipped) || Wardrobe.FIRST; keys = [Wardrobe.key(eq.char, eq.outfit, eq.color)]; }
   X.team = keys.map(key => ({ key }));
   if (join) return xOpenRoom(join, false);
-  setPresence({ details: 'Expédition', state: X.saved ? `Étage ${X.saved.floor} sur ${Exp.FLOORS}` : 'Prépare son équipe' });
+  setPresence({ details: 'Expédition', state: X.saved ? floorLabel(X.saved) : 'Prépare son équipe' });
   xHub();
 }
 window.openExpedition = openExpedition;
@@ -183,12 +183,13 @@ function xHub() {
   view.innerHTML = `<div class="page exp">
     <section class="hero exp-hero">
       <h1>Expédition</h1>
-      <p>Trois étages, des ennemis de plus en plus coriaces et un boss au bout de chacun. Comme dans le donjon du Nexus d'AnimeMusicQuiz : une équipe de 4 héros au plus, des combats au tour par tour. Trouve l'animé pour que le héros dont c'est le tour attaque. Chaque ennemi a un compte à rebours qui baisse à chaque extrait raté : à zéro, il attaque.</p>
+      <p>Grimpe la tour, étage par étage : une carte, des ennemis de plus en plus coriaces et un boss au bout. Comme dans le donjon du Nexus d'AnimeMusicQuiz : une équipe de 4 héros au plus, des combats au tour par tour. Trouve l'animé pour que le héros dont c'est le tour attaque. Chaque ennemi a un compte à rebours qui baisse à chaque extrait raté : à zéro, il attaque.</p>
     </section>
     <div class="cols" style="grid-template-columns:1.4fr 1fr">
       <div class="card">
         <h2>Partir seul <span class="muted small">· tu mènes jusqu'à 4 héros</span></h2>
-        ${X.saved ? `<div class="note" style="margin:0 0 12px">Expédition en cours : étage ${X.saved.floor} sur ${Exp.FLOORS}, ${X.saved.party.length} héros. <button class="btn primary" id="resume">Reprendre</button> <button class="btn ghost" id="drop">Abandonner</button></div>` : ''}
+        ${X.saved ? `<div class="note" style="margin:0 0 12px">Expédition en cours : ${esc(floorLabel(X.saved))}, ${X.saved.party.length} héros. <button class="btn primary" id="resume">Reprendre</button> <button class="btn ghost" id="drop">Abandonner</button></div>` : ''}
+        ${towerPicker(towerSel(), true)}
         ${teamEditor()}
         <div class="muted small" style="margin-top:8px">Chaque héros est un personnage différent, avec une tenue de ta garde-robe : ses stats, ses genres et sa capacité sont ceux du Nexus d'AnimeMusicQuiz. Les personnages gagnent de l'expérience en Expédition (niveau 50 au plus) : comme dans le Nexus, le niveau débloque leurs autres genres forts et raccourcit la recharge de leur capacité.</div>
         <div class="actions" style="justify-content:flex-start">
@@ -213,16 +214,17 @@ function xHub() {
           <h2>Tes records</h2>
           <div class="facts" style="grid-template-columns:repeat(2,1fr)">
             <div class="fact"><b>${m.bestScore || 0}</b><span>meilleur score</span></div>
-            <div class="fact"><b>${m.wins ? 'Sommet' : `Étage ${m.bestFloor || 1}`}</b><span>plus loin atteint</span></div>
+            <div class="fact"><b>${Exp.RATING_ORDER.map(r => Exp.towerFloor(m, r)).join(' · ')}</b><span>étages débloqués (facile · moyen · difficile)</span></div>
             <div class="fact"><b>${m.runs || 0}</b><span>expéditions</span></div>
             <div class="fact"><b>${m.wins || 0}</b><span>victoires</span></div>
           </div>
-          <div class="note">Salles : ⚔️ combat · 💀 élite · 🔥 repos · 🎁 trésor · ❓ mystère · 🛠️ atelier · 👑 boss. Les victoires rapportent des 💠 fragments, à dépenser dans les ateliers.</div>
+          <div class="note">Cases du Nexus : rencontre ennemie, événement inconnu, atelier, salle du boss. Les victoires rapportent des 💠 fragments, à dépenser dans les ateliers.</div>
         </div>
       </div>
     </div>
   </div>`;
   bindTeamEditor(() => { xSaveMeta(); xHub(); });
+  bindTowerPicker(towerSel(), t => { X.meta.towerSel = t; xSaveMeta(); xHub(); });
   $('#back').onclick = xLeave;
   $('#go').onclick = async () => {
     if (X.saved && !confirm("Une expédition est en cours : la nouvelle la remplace (l'ancienne compte comme abandonnée). Continuer ?")) return;
@@ -312,9 +314,10 @@ async function xStartSolo(saved) {
     g.resume(saved);
   } else {
     g.soloParty = X.team.map(h => ({ key: h.key, profile: heroProfile(h.key) }));
+    g.state.tower = towerSel();
     await g.begin(Date.now());
   }
-  setPresence({ details: 'Expédition', state: `Étage ${g.state.run.floor} sur ${Exp.FLOORS} · ${g.state.run.party.length} héros` });
+  setPresence({ details: 'Expédition', state: `${floorLabel(g.state.run)} · ${g.state.run.party.length} héros` });
   xRender();
 }
 
@@ -383,18 +386,20 @@ function xRender() {
   if (!run) return xLobby();
   let screen = 'map';
   if (run.combat || (s.turn && s.turn.phase === 'result' && (s.turn.outcome && (s.turn.outcome.win || s.turn.outcome.dead)))) screen = 'combat';
+  else if (run.nextFloor) screen = 'nextfloor';
   else if (run.reward) screen = 'reward';
   else if (run.shop) screen = 'shop';
   else if (run.event) screen = 'event';
   const t = s.turn;
   const ev = run.event;
   const evKey = screen === 'event' && ev ? `:${ev.id || ev.kind}:${ev.step || ''}:${ev.text || ''}:${(ev.options || []).map(o => o.id + (o.off ? '-' : '')).join(',')}` : '';
-  const key = screen === 'combat' ? `combat:${t ? t.i : 0}:${t ? t.phase : 'wait'}` : `${screen}:${run.floor}:${run.pos ? run.pos.row + '.' + run.pos.lane : '-'}${screen === 'shop' ? ':' + (run.fragments || 0) + ':' + run.party.map(h => h.hp + '/' + (h.items || []).length).join(',') : ''}${evKey}`;
+  const key = screen === 'combat' ? `combat:${t ? t.i : 0}:${t ? t.phase : 'wait'}` : `${screen}:${run.floor}:${run.pos ? run.pos.row + '.' + run.pos.lane : '-'}${screen === 'shop' ? ':' + (run.fragments || 0) + ':' + run.party.map(h => h.hp + '/' + (h.items || []).length).join(',') : ''}${evKey}:${X.mode === 'room' ? JSON.stringify(s.suggest || {}) : ''}`;
   if (X.key === key && screen === 'combat') return xUpdateBattle();
   if (X.key === key && screen !== 'combat') return;
   X.key = key;
   if (screen === 'combat') xBattle();
   else if (screen === 'reward') xReward();
+  else if (screen === 'nextfloor') xNextFloor();
   else if (screen === 'event') xEvent();
   else if (screen === 'shop') xShop();
   else xMap();
@@ -421,6 +426,10 @@ function xLobby() {
       ${watchers ? `<div class="muted small">${watchers} spectateur${watchers > 1 ? 's' : ''}</div>` : ''}
     </div>
     <div class="card">
+      <h2>La tour ${g.isHost ? '' : '<span class="muted small">· l\'hôte choisit</span>'}</h2>
+      ${towerPicker(g.isHost ? { ...s.tower, floor: Math.min(s.tower.floor, Exp.towerFloor(X.meta, s.tower.rating)) } : s.tower, g.isHost)}
+    </div>
+    <div class="card">
       <h2>Code de la room</h2>
       <div class="code-big">${esc(X.code)}</div>
       <p class="muted small" style="line-height:1.5">Donne ce code à tes amis (Expédition → Rejoindre), ou laisse-les cliquer sur « Rejoindre » sur ton activité dans le launcher. 4 joueurs et 4 héros au plus : chacun peut en amener plusieurs, un par joueur d'abord.</p>
@@ -436,6 +445,7 @@ function xLobby() {
     X.key = '';
     xRender();
   }, taken);
+  if (g.isHost) bindTowerPicker(s.tower, t => { g.setTower({ ...t, floor: Math.min(t.floor, Exp.towerFloor(X.meta, t.rating)) }); X.key = ''; xRender(); });
   const st = $('#start');
   if (st) st.onclick = async () => {
     if (!S.st.catalogue.playable) return toast('Le catalogue est encore en préparation.');
@@ -445,6 +455,72 @@ function xLobby() {
   $('#leave').onclick = xLeave;
   setPresence({ details: 'Expédition en room', state: `${team.length} héros sur ${Exp.MAX_PARTY}`, join: { secret: 'EXP-' + X.code } });
 }
+
+
+/* ------------------------------------- La tour ------------------------------------- */
+// Libellé de l'étage d'une partie : « Étage 4 · Moyen · Infini » (les anciennes : « Étage 2 / 3 »)
+function floorLabel(run) {
+  if (!run.mode || run.mode === 'ancien') return `Étage ${run.floor} / ${Exp.FLOORS}`;
+  const r = Exp.RATINGS[run.rating] || Exp.RATINGS.facile;
+  return `Étage ${run.floor} · ${r.name}${run.mode === 'infini' ? ' · Infini' : ''}`;
+}
+const modsText = run => (run.mods || []).map(id => (Exp.FLOOR_MODS.find(m => m.id === id) || {}).text).filter(Boolean);
+// Règles d'un étage, en liste
+function modsHtml(mods) {
+  const list = mods.map(id => (Exp.FLOOR_MODS.find(m => m.id === id) || {}).text).filter(Boolean);
+  return list.length ? `<ul class="nx-mods">${list.map(t => `<li>${esc(t)}</li>`).join('')}</ul>` : '<div class="muted small">Aucune règle en plus à cet étage.</div>';
+}
+// Choix de la tour : mode, difficulté, étage (débloqués par X.meta, la progression de ce joueur)
+function towerPicker(sel, editable, meta = X.meta) {
+  const top = Exp.towerFloor(meta, sel.rating);
+  const floor = Math.min(sel.floor, top);
+  return `<div class="tower-pick">
+    <div class="seg">${['standard', 'infini'].map(m => `<button class="seg-b ${sel.mode === m ? 'on' : ''}" data-tmode="${m}" ${editable ? '' : 'disabled'}>${m === 'standard' ? 'Standard' : 'Infini'}</button>`).join('')}</div>
+    <div class="muted small">${sel.mode === 'infini' ? "On enchaîne les étages jusqu'à la défaite. Entre deux étages : la moitié des fragments part, et chaque héros se soigne de 20 % ou garde un seul de ses objets." : "Un étage de la tour : sa carte, puis son boss. Le finir débloque l'étage suivant."}</div>
+    <div class="seg">${Exp.RATING_ORDER.map(r => `<button class="seg-b ${sel.rating === r ? 'on' : ''}" data-trating="${r}" ${editable ? '' : 'disabled'} title="Étage ${Exp.towerFloor(meta, r)} débloqué">${Exp.RATINGS[r].name}<span class="muted small"> · ${Exp.towerFloor(meta, r)}</span></button>`).join('')}</div>
+    <div class="muted small">La difficulté choisit les extraits (et rapporte plus de points). Finir un étage débloque le suivant dans cette difficulté et les plus faciles.</div>
+    <div class="tower-floors">${Array.from({ length: top }, (_, k) => k + 1).map(f => `<button class="tf ${f === floor ? 'on' : ''}" data-tfloor="${f}" ${editable ? '' : 'disabled'}>${f}</button>`).join('')}${`<span class="tf lock" title="Finis l'étage ${top} pour le débloquer">🔒 ${top + 1}</span>`}</div>
+    <div class="tower-rules"><b>Règles de l'étage ${floor}</b>${modsHtml(Exp.floorMods(floor))}</div>
+  </div>`;
+}
+function bindTowerPicker(sel, onChange) {
+  view.querySelectorAll('[data-tmode]').forEach(b => { b.onclick = () => onChange({ ...sel, mode: b.dataset.tmode }); });
+  view.querySelectorAll('[data-trating]').forEach(b => { b.onclick = () => { const r = b.dataset.trating; onChange({ ...sel, rating: r, floor: Math.min(sel.floor, Exp.towerFloor(X.meta, r)) }); }; });
+  view.querySelectorAll('[data-tfloor]').forEach(b => { b.onclick = () => onChange({ ...sel, floor: +b.dataset.tfloor }); });
+}
+const towerSel = () => {
+  const t = X.meta.towerSel || {};
+  const rating = Exp.RATINGS[t.rating] ? t.rating : 'facile';
+  return { mode: t.mode === 'infini' ? 'infini' : 'standard', rating, floor: Math.min(Math.max(1, +t.floor || 1), Exp.towerFloor(X.meta, rating)) };
+};
+
+/* ------------------------------------ Suggestions ------------------------------------ */
+// Les autres joueurs proposent une case, un objet à donner, un choix ; l'hôte décide.
+// La suggestion se voit avec l'icône transparente du premier héros de ce joueur.
+function suggestCtx(run) {
+  if (!run) return '';
+  const at = `${run.floor}:${run.pos ? run.pos.row + '.' + run.pos.lane : '-'}`;
+  if (run.nextFloor) return `next:${run.floor}`;
+  if (run.reward) return `reward:${at}:${(run.reward.relics || []).join(',')}`;
+  if (run.shop) return `shop:${at}`;
+  if (run.event) return `event:${at}:${run.event.id || ''}:${run.event.step || ''}`;
+  return `map:${at}`;
+}
+// Têtes des joueurs qui suggèrent val (match : fonction sur la valeur, pour les « objet>héros »)
+function suggestHeads(val, match = null) {
+  const g = X.game;
+  if (!g || X.mode !== 'room') return '';
+  const run = g.state.run;
+  const ctx = suggestCtx(run);
+  const out = Object.entries(g.state.suggest || {}).filter(([, x]) => x.ctx === ctx && (match ? match(x.val) : x.val === String(val))).map(([uid]) => {
+    const h = run.party.find(y => y.owner === uid);
+    const name = (g.state.players.find(p => p.key === uid) || {}).name || (h && h.player) || '';
+    return `<span class="xsug" title="Suggestion de ${esc(name)}">${h ? heroArt(h.key, 'head', 26) : '💡'}</span>`;
+  });
+  return out.length ? `<span class="xsug-list">${out.join('')}</span>` : '';
+}
+const canSuggest = () => X.mode === 'room' && X.game && !X.game.isHost;
+const xSuggest = val => { if (canSuggest()) X.game.suggest(suggestCtx(X.game.state.run), val); };
 
 /* ------------------------------------ Bandeau ------------------------------------ */
 const itemIcons = (h, cls = 'relic') => (h.items || []).filter(id => Exp.RELICS[id]).map(id => `<span class="${cls}">${relicImg(id)}</span>`).join('');
@@ -456,7 +532,7 @@ function xBar(run) {
     ${team ? `<div class="relics">${team}</div>` : ''}
     <span class="grow"></span>
     ${X.mode === 'room' ? `<span class="tag">Room ${esc(X.code)}</span>` : ''}
-    <span class="tag">Étage ${run.floor} / ${Exp.FLOORS}</span>
+    <span class="tag" title="${esc(modsText(run).join(' · ') || 'Aucune règle en plus')}">${esc(floorLabel(run))}</span>
     <span class="nx-frag" title="Fragments : à dépenser dans les ateliers et chez Fuwagi">💠 ${run.fragments || 0}</span>
     <b>${run.score} pts</b>
   </div>`;
@@ -496,14 +572,15 @@ function xMap() {
   })));
   const zones = [...new Set(r.map.flat().map(n => n.genre).filter(Boolean))];
   const nodes = r.map.flatMap((list, row) => list.map(n => {
-    const can = g.isHost && next.some(x => x.row === row && x.lane === n.lane);
+    const reach = next.some(x => x.row === row && x.lane === n.lane);
+    const can = reach && (g.isHost || canSuggest());
     const here = r.pos && r.pos.row === row && r.pos.lane === n.lane;
     const done = seen(`${row}:${n.lane}`);
     const past = r.pos && row <= r.pos.row && !done;
     const room = Exp.ROOMS[n.type] || { name: n.type };
     const zc = n.genre ? ZONE_COLORS[n.genre] || '#94a3b8' : '';
     const tip = `${room.name}${n.genre ? ` · Zone ${Wardrobe.genreName(n.genre)}` : ''}`;
-    return `<button class="nx-tile ${n.type} ${can ? 'can' : ''} ${here ? 'here' : ''} ${done ? 'done' : ''} ${past ? 'past' : ''} ${n.genre ? 'zone' : ''}" style="left:${((n.lane + 0.5) / cols) * 100}%;top:${py(row)}px;${zc ? `--zone:${zc}` : ''}" data-row="${row}" data-lane="${n.lane}" ${can ? '' : 'disabled'} title="${esc(tip)}"><i></i>${roomIcon(n.type)}</button>`;
+    return `<button class="nx-tile ${n.type} ${can ? 'can' : ''} ${here ? 'here' : ''} ${done ? 'done' : ''} ${past ? 'past' : ''} ${n.genre ? 'zone' : ''}" style="left:${((n.lane + 0.5) / cols) * 100}%;top:${py(row)}px;${zc ? `--zone:${zc}` : ''}" data-row="${row}" data-lane="${n.lane}" ${can ? '' : 'disabled'} title="${esc(tip)}${reach && !g.isHost ? ' · clique pour la proposer' : ''}"><i></i>${roomIcon(n.type)}${reach ? suggestHeads(`${row}.${n.lane}`) : ''}</button>`;
   })).join('');
   const types = ['combat', 'evenement', 'atelier', 'boss'].filter(t => r.map.flat().some(n => n.type === t));
   view.innerHTML = `<div class="page exp">
@@ -511,12 +588,13 @@ function xMap() {
     <div class="exp-map-wrap">
       <div class="card exp-map nx-map" id="nxMap"><div class="nx-map-in" style="height:${H}px"><svg viewBox="0 0 500 ${H}" preserveAspectRatio="none" style="height:${H}px">${lines}</svg>${nodes}</div></div>
       <div class="card exp-side">
-        <h2>Étage ${r.floor} : ${['', 'Les Coulisses', 'Le Studio', 'La Grande Scène'][r.floor] || ''}</h2>
-        <p class="muted" style="line-height:1.5">${g.isHost ? 'Choisis la prochaine case : on monte tout droit ou en diagonale, en suivant les chemins. Le boss attend tout en haut.' : "L'hôte choisit la prochaine case."}</p>
+        <h2>${esc(floorLabel(r))}</h2>
+        <p class="muted" style="line-height:1.5">${g.isHost ? 'Choisis la prochaine case : on monte tout droit ou en diagonale, en suivant les chemins. Le boss attend tout en haut.' : "L'hôte choisit la prochaine case : clique sur une case pour la lui proposer."}</p>
+        ${(r.mods || []).length ? `<div class="tower-rules"><b>Règles de l'étage</b>${modsHtml(r.mods)}</div>` : ''}
         <div class="party-list">${r.party.map(h => `<div class="pl ${h.ko ? 'ko' : ''}">${heroArt(h.key, 'head', 30)}<div class="grow"><b>${esc(heroLabel(h))}</b>${heroOwner(h) ? ` <span class="muted small">${esc(heroOwner(h))}</span>` : ''}<div class="hp"><i style="width:${(h.hp / h.maxHp) * 100}%"></i></div></div><span class="small">${h.ko ? 'KO' : `${h.hp} / ${h.maxHp}${h.shield ? ` · 🛡️${h.shield}` : ''}`}</span>${h.profile.ultime ? `<span class="nx-mapult ${h.cd > 0 ? 'cd' : ''}" title="${esc(h.profile.ultime.nom)}${h.cd > 0 ? ` : prête dans ${h.cd} tours` : ' : prête'}">${ultImg(h.profile.ultime)}${h.cd > 0 ? `<b>${h.cd}</b>` : ''}</span>` : ''}</div>`).join('')}</div>
         <div class="legend nx-legend">${types.map(t => `<span>${roomIcon(t)} ${esc(Exp.ROOMS[t].name)}</span>`).join('')}</div>
         ${zones.length ? `<div class="nx-zones"><span class="muted small">Zones de genre (extraits de ce genre de préférence) :</span>${zones.map(z => `<span class="nx-zone" style="--zone:${ZONE_COLORS[z] || '#94a3b8'}">${esc(Wardrobe.genreName(z))}</span>`).join('')}</div>` : ''}
-        <div class="note">Génériques : ${['', 'surtout faciles', 'surtout moyens', 'moyens et difficiles'][r.floor]} ; plus durs contre le boss.</div>
+        <div class="note">Génériques : ${!r.mode || r.mode === 'ancien' ? ['', 'surtout faciles', 'surtout moyens', 'moyens et difficiles'][r.floor] || 'moyens et difficiles' : { facile: 'surtout faciles', moyen: 'surtout moyens, parfois faciles ou difficiles', difficile: 'surtout difficiles, parfois moyens ou faciles' }[r.rating]} ; plus durs contre le boss.</div>
         <div class="actions" style="justify-content:flex-start">
           ${X.mode === 'solo' ? '<button class="btn ghost" id="pause">Sauvegarder et quitter</button>' : '<button class="btn ghost" id="pause">Quitter la room</button>'}
           ${g.isHost ? '<button class="btn ghost" id="giveup">Abandonner</button>' : ''}
@@ -524,7 +602,7 @@ function xMap() {
       </div>
     </div>
   </div>`;
-  view.querySelectorAll('.nx-tile.can').forEach(b => { b.onclick = () => g.act('room', { row: +b.dataset.row, lane: +b.dataset.lane }); });
+  view.querySelectorAll('.nx-tile.can').forEach(b => { b.onclick = () => (g.isHost ? g.act('room', { row: +b.dataset.row, lane: +b.dataset.lane }) : xSuggest(`${b.dataset.row}.${b.dataset.lane}`)); });
   // la carte se cale sur l'équipe (un peu au-dessus du milieu : on voit la suite)
   const box = $('#nxMap');
   if (box) box.scrollTop = Math.max(0, py(r.pos ? r.pos.row : 0) - box.clientHeight * 0.65);
@@ -560,10 +638,10 @@ function xEvent() {
       <h2>${esc(e.title || def.title || 'Événement')}</h2>
       ${q ? `<div class="nx-gift"><div class="muted small">Question ${q.n} / ${q.total}</div><div class="nx-gift-anime">${esc(q.anime)}</div><div class="nx-gift-time"><i id="giftBar"></i></div></div>` : ''}
       <p class="nx-event-text">${esc(e.text)}</p>
-      <div class="nx-event-opts">${opts.map(o => `<button class="btn ${o.id === 'ok' ? 'primary big' : o.id === 'ignore' ? 'ghost' : ''}" data-id="${esc(o.id)}" ${o.off || !g.isHost ? 'disabled' : ''}>${esc(label(o))}</button>`).join('')}</div>
-      ${g.isHost ? '' : xHostNote('choisit')}
+      <div class="nx-event-opts">${opts.map(o => `<button class="btn ${o.id === 'ok' ? 'primary big' : o.id === 'ignore' ? 'ghost' : ''}" data-id="${esc(o.id)}" ${o.off || (!g.isHost && !(canSuggest() && o.id !== 'ok' && !q)) ? 'disabled' : ''}>${esc(label(o))}${suggestHeads(o.id)}</button>`).join('')}</div>
+      ${g.isHost ? '' : xHostNote(q ? 'répond' : 'choisit (clique sur un choix pour le lui proposer)')}
     </div></div>`;
-  view.querySelectorAll('.nx-event-opts button[data-id]').forEach(b => { b.onclick = () => { clearInterval(xGiftTimer); g.act('event', { id: b.dataset.id }); }; });
+  view.querySelectorAll('.nx-event-opts button[data-id]').forEach(b => { b.onclick = () => { if (!g.isHost) return xSuggest(b.dataset.id); clearInterval(xGiftTimer); g.act('event', { id: b.dataset.id }); }; });
   // jeu-cadeau : 10 secondes par question ; à zéro, l'hôte envoie « temps écoulé »
   if (q) {
     const total = (q.seconds || 10) * 1000;
@@ -583,6 +661,50 @@ function xEvent() {
   }
 }
 
+/* --------------------------------- Étage suivant (Infini) --------------------------------- */
+// Comme dans le Nexus : taxe d'étage de 50 % sur les fragments ; chaque héros se soigne de 20 %
+// ou verrouille un de ses objets pour l'emporter (les autres sont perdus)
+function xNextFloor() {
+  const g = X.game;
+  const run = g.state.run;
+  const nf = run.nextFloor;
+  const key = `nf:${run.floor}`;
+  if (!X.nf || X.nf.key !== key) X.nf = { key, picks: run.party.map(h => ((h.items || []).length ? null : 'soin')) };
+  const picks = X.nf.picks;
+  const edit = g.isHost || canSuggest();
+  view.innerHTML = `<div class="page exp">${xBar(run)}
+    <div class="card exp-panel nx-nextfloor">
+      <div class="big-ico">👑</div>
+      <h2>Étage suivant : ${run.floor + 1}</h2>
+      <p>Taxe d'étage : la moitié des fragments part (<b>-${nf.taxe}</b> 💠). Pour chaque héros, choisis : se soigner de 20 % (un héros KO se relève), ou garder un de ses objets. Les autres objets restent ici.</p>
+      <div class="tower-rules"><b>Règles de l'étage ${run.floor + 1}</b>${modsHtml(Exp.floorMods(run.floor + 1))}</div>
+      <div class="nf-heroes">${run.party.map((h, i) => `<div class="nf-hero">
+        ${heroArt(h.key, h.ko ? 'wrong' : '', 64)}
+        <b>${esc(heroLabel(h))}</b><span class="muted small">${h.ko ? 'KO' : `${h.hp} / ${h.maxHp} PV`}</span>
+        <div class="nf-opts">
+          <button class="nf-opt ${picks[i] === 'soin' ? 'on' : ''}" data-nf="${i}" data-v="soin" ${edit ? '' : 'disabled'}>❤ Soigner 20 %${suggestHeads(`${i}:soin`)}</button>
+          ${(h.items || []).filter(id => Exp.RELICS[id] && !(h.native || []).includes(id)).map(id => `<button class="nf-opt ${picks[i] === id ? 'on' : ''}" data-nf="${i}" data-v="${id}" ${edit ? '' : 'disabled'} title="${esc(Exp.RELICS[id].desc)}">🔒 ${relicImg(id)} ${esc(Exp.RELICS[id].name)}${suggestHeads(`${i}:${id}`)}</button>`).join('')}
+        </div>
+      </div>`).join('')}</div>
+      <div class="actions" style="justify-content:center">${g.isHost ? '<button class="btn primary big" id="nfGo">Monter à l\'étage suivant</button>' : xHostNote('choisit (clique sur un choix pour le lui proposer)')}</div>
+    </div></div>`;
+  view.querySelectorAll('[data-nf]').forEach(b => {
+    b.onclick = () => {
+      const i = +b.dataset.nf;
+      if (!g.isHost) return xSuggest(`${i}:${b.dataset.v}`);
+      picks[i] = picks[i] === b.dataset.v ? null : b.dataset.v;
+      X.key = '';
+      xNextFloor();
+    };
+  });
+  const go = $('#nfGo');
+  if (go) go.onclick = () => {
+    const lost = run.party.some((h, i) => !picks[i] && (h.items || []).length);
+    if (lost && !confirm("Certains héros ne gardent aucun objet et ne se soignent pas : continuer quand même ?")) return;
+    g.act('nextfloor', { picks });
+  };
+}
+
 function xReward() {
   const g = X.game;
   const run = g.state.run;
@@ -590,12 +712,12 @@ function xReward() {
   const title = { combat: 'Victoire !', elite: 'Élite vaincue !', boss: 'Boss vaincu !', tresor: 'Un trésor !', mystere: 'Mystère', event: 'Un objet !', ring: 'Victoire sur le ring !' }[rw.from] || 'Récompense';
   const pct = Math.round((rw.heal || 0) * 100);
   const sel = X.rewardPick && rw.relics.includes(X.rewardPick) ? X.rewardPick : null;
-  const sub = rw.text || (rw.from === 'boss' ? `L'équipe monte à l'étage ${run.floor + 1}, récupère ${pct} % de ses PV et les héros KO se relèvent. Les objets de cet étage sont rendus ; celui que tu choisis maintenant part avec son porteur.` : rw.relics.length ? `Choisis un objet, puis le héros qui le portera jusqu'au boss de l'étage${g.isHost ? '' : " (l'hôte décide)"}.` : '');
+  const sub = rw.text || (rw.from === 'boss' ? `L'équipe monte à l'étage ${run.floor + 1}, récupère ${pct} % de ses PV et les héros KO se relèvent. Les objets de cet étage sont rendus ; celui que tu choisis maintenant part avec son porteur.` : rw.relics.length ? `Choisis un objet, puis le héros qui le portera jusqu'au boss de l'étage${g.isHost ? '' : " (l'hôte décide : ton choix lui est proposé)"}.` : '');
   const heroCards = sel ? `<div class="muted small cp-step" style="text-align:center">Qui porte ${esc(Exp.RELICS[sel].name)} ?</div>
     <div class="holder-choice">${run.party.map((h, i) => {
       const ok = rw.next ? !h.ko || true : Exp.canHold(run, i, sel);
       const why = h.ko && !rw.next ? 'KO' : (h.items || []).includes(sel) ? 'Déjà porté' : (h.items || []).length >= Exp.MAX_ITEMS && !rw.next ? `${Exp.MAX_ITEMS} objets max` : '';
-      return `<button class="holder" data-hero="${i}" ${ok && !why && g.isHost ? '' : 'disabled'}>${heroArt(h.key, '', 56)}<b>${esc(heroLabel(h))}</b><span class="holder-items">${itemIcons(h, 'relic sm') || '<span class="muted small">Aucun objet</span>'}</span>${why ? `<span class="muted small">${why}</span>` : ''}</button>`;
+      return `<button class="holder" data-hero="${i}" ${ok && !why && (g.isHost || canSuggest()) ? '' : 'disabled'}>${heroArt(h.key, '', 56)}<b>${esc(heroLabel(h))}</b><span class="holder-items">${itemIcons(h, 'relic sm') || '<span class="muted small">Aucun objet</span>'}</span>${why ? `<span class="muted small">${why}</span>` : ''}${suggestHeads(`${sel}>${i}`)}</button>`;
     }).join('')}</div>` : '';
   view.innerHTML = `<div class="page exp">${xBar(run)}
     <div class="card exp-panel">
@@ -603,11 +725,11 @@ function xReward() {
       <h2>${title}</h2>
       ${sub ? `<p>${esc(sub)}</p>` : ''}
       ${rw.fragments ? `<p class="nx-frag-gain">+${rw.fragments} 💠 fragments (total : ${run.fragments || 0})</p>` : ''}
-      ${rw.relics.length ? `<div class="relic-choice">${rw.relics.map(id => `<button class="relic-card ${Exp.RELICS[id].rare ? 'rare' : ''} ${id === sel ? 'on' : ''}" data-id="${id}" ${g.isHost ? '' : 'disabled'}><span class="big">${relicImg(id, 'big')}</span><b>${esc(Exp.RELICS[id].name)}</b><span class="muted small">${esc(Exp.RELICS[id].desc)}</span>${Exp.RELICS[id].rare ? '<span class="tag">Rare</span>' : ''}</button>`).join('')}</div>${heroCards}` : `<p>L'équipe récupère ${pct} % de ses PV.</p>`}
-      <div class="actions" style="justify-content:center">${g.isHost ? `<button class="btn ${rw.relics.length ? 'ghost' : 'primary big'}" id="skipRw">${rw.relics.length ? 'Ne rien prendre' : 'Continuer'}</button>` : xHostNote('choisit')}</div>
+      ${rw.relics.length ? `<div class="relic-choice">${rw.relics.map(id => `<button class="relic-card ${Exp.RELICS[id].rare ? 'rare' : ''} ${id === sel ? 'on' : ''}" data-id="${id}" ${g.isHost || canSuggest() ? '' : 'disabled'}><span class="big">${relicImg(id, 'big')}</span><b>${esc(Exp.RELICS[id].name)}</b><span class="muted small">${esc(Exp.RELICS[id].desc)}</span>${Exp.RELICS[id].rare ? '<span class="tag">Rare</span>' : ''}${suggestHeads(null, v => v.split('>')[0] === id)}</button>`).join('')}</div>${heroCards}` : `<p>L'équipe récupère ${pct} % de ses PV.</p>`}
+      <div class="actions" style="justify-content:center">${g.isHost ? `<button class="btn ${rw.relics.length ? 'ghost' : 'primary big'}" id="skipRw">${rw.relics.length ? 'Ne rien prendre' : 'Continuer'}</button>` : xHostNote(rw.relics.length ? 'choisit (choisis un objet puis un héros pour le lui proposer)' : 'choisit')}</div>
     </div></div>`;
-  view.querySelectorAll('.relic-card').forEach(b => { b.onclick = () => { X.rewardPick = b.dataset.id; xReward(); }; });
-  view.querySelectorAll('.holder').forEach(b => { b.onclick = () => { g.act('reward', { id: sel, hero: +b.dataset.hero }); X.rewardPick = null; }; });
+  view.querySelectorAll('.relic-card').forEach(b => { b.onclick = () => { X.rewardPick = b.dataset.id; X.key = ''; xReward(); }; });
+  view.querySelectorAll('.holder').forEach(b => { b.onclick = () => { if (!g.isHost) return xSuggest(`${sel}>${b.dataset.hero}`); g.act('reward', { id: sel, hero: +b.dataset.hero }); X.rewardPick = null; }; });
   const sk = $('#skipRw');
   if (sk) sk.onclick = () => { X.rewardPick = null; g.act('reward', { id: null }); };
 }
@@ -621,21 +743,21 @@ function xShop() {
   const frag = run.fragments || 0;
   const sel = X.shopPick && sh.items.some(x => x.id === X.shopPick && !x.sold) ? X.shopPick : null;
   const holders = sel ? `<div class="muted small cp-step" style="text-align:center">Qui porte ${esc(Exp.RELICS[sel].name)} ?</div>
-    <div class="holder-choice">${run.party.map((h, i) => { const ok = Exp.canHold(run, i, sel); return `<button class="holder" data-hero="${i}" ${ok && g.isHost ? '' : 'disabled'}>${heroArt(h.key, '', 56)}<b>${esc(heroLabel(h))}</b><span class="holder-items">${itemIcons(h, 'relic sm') || '<span class="muted small">Aucun objet</span>'}</span>${h.ko ? '<span class="muted small">KO</span>' : !ok ? `<span class="muted small">${Exp.MAX_ITEMS} objets max</span>` : ''}</button>`; }).join('')}</div>` : '';
+    <div class="holder-choice">${run.party.map((h, i) => { const ok = Exp.canHold(run, i, sel); return `<button class="holder" data-hero="${i}" ${ok && (g.isHost || canSuggest()) ? '' : 'disabled'}>${heroArt(h.key, '', 56)}<b>${esc(heroLabel(h))}</b><span class="holder-items">${itemIcons(h, 'relic sm') || '<span class="muted small">Aucun objet</span>'}</span>${h.ko ? '<span class="muted small">KO</span>' : !ok ? `<span class="muted small">${Exp.maxItems(run)} objets max</span>` : ''}${suggestHeads(`${sel}>${i}`)}</button>`; }).join('')}</div>` : '';
   view.innerHTML = `<div class="page exp">${xBar(run)}
     <div class="card exp-panel">
       <div class="big-ico">🛠️</div>
       <h2>Atelier</h2>
       <p>Dépense tes fragments : un objet pour un héros, ou un soin de 20 % des PV. Tu as <b>💠 ${frag}</b> fragments.</p>
-      <div class="relic-choice">${sh.items.map(it => { const r = Exp.RELICS[it.id]; const can = !it.sold && frag >= it.price && g.isHost; return `<button class="relic-card ${r.rare ? 'rare' : ''} ${it.id === sel ? 'on' : ''} ${it.sold ? 'sold' : ''}" data-id="${it.id}" ${can ? '' : 'disabled'}><span class="big">${relicImg(it.id, 'big')}</span><b>${esc(r.name)}</b><span class="muted small">${esc(r.desc)}</span><span class="tag">${it.sold ? 'Vendu' : `💠 ${it.price}`}</span></button>`; }).join('')}</div>
+      <div class="relic-choice">${sh.items.map(it => { const r = Exp.RELICS[it.id]; const can = !it.sold && frag >= it.price && (g.isHost || canSuggest()); return `<button class="relic-card ${r.rare ? 'rare' : ''} ${it.id === sel ? 'on' : ''} ${it.sold ? 'sold' : ''}" data-id="${it.id}" ${can ? '' : 'disabled'}><span class="big">${relicImg(it.id, 'big')}</span><b>${esc(r.name)}</b><span class="muted small">${esc(r.desc)}</span><span class="tag">${it.sold ? 'Vendu' : `💠 ${it.price}`}</span>${suggestHeads(null, v => v.split('>')[0] === it.id)}</button>`; }).join('')}</div>
       ${holders}
       <h3 style="margin-top:18px">Soins · 💠 ${sh.heal} pour 20 % des PV</h3>
-      <div class="holder-choice">${run.party.map((h, i) => `<button class="holder heal" data-heal="${i}" ${g.isHost && !h.ko && h.hp < h.maxHp && frag >= sh.heal ? '' : 'disabled'}>${heroArt(h.key, '', 56)}<b>${esc(heroLabel(h))}</b><span class="muted small">${h.ko ? 'KO' : `${h.hp} / ${h.maxHp} PV`}</span></button>`).join('')}</div>
-      <div class="actions" style="justify-content:center">${g.isHost ? '<button class="btn primary big" id="shopDone">Reprendre la route</button>' : xHostNote('fait ses achats')}</div>
+      <div class="holder-choice">${run.party.map((h, i) => `<button class="holder heal" data-heal="${i}" ${(g.isHost || canSuggest()) && !h.ko && h.hp < h.maxHp && frag >= sh.heal ? '' : 'disabled'}>${heroArt(h.key, '', 56)}<b>${esc(heroLabel(h))}</b><span class="muted small">${h.ko ? 'KO' : `${h.hp} / ${h.maxHp} PV`}</span>${suggestHeads(`soin>${i}`)}</button>`).join('')}</div>
+      <div class="actions" style="justify-content:center">${g.isHost ? '<button class="btn primary big" id="shopDone">Reprendre la route</button>' : xHostNote('fait ses achats (clique sur un objet puis un héros, ou un soin, pour le lui proposer)')}</div>
     </div></div>`;
-  view.querySelectorAll('.relic-card:not([disabled])').forEach(b => { b.onclick = () => { X.shopPick = b.dataset.id; xShop(); }; });
-  view.querySelectorAll('.holder[data-hero]').forEach(b => { b.onclick = () => { g.act('shop-buy', { id: sel, hero: +b.dataset.hero }); X.shopPick = null; }; });
-  view.querySelectorAll('[data-heal]').forEach(b => { b.onclick = () => g.act('shop-heal', { hero: +b.dataset.heal }); });
+  view.querySelectorAll('.relic-card:not([disabled])').forEach(b => { b.onclick = () => { X.shopPick = b.dataset.id; X.key = ''; xShop(); }; });
+  view.querySelectorAll('.holder[data-hero]').forEach(b => { b.onclick = () => { if (!g.isHost) return xSuggest(`${sel}>${b.dataset.hero}`); g.act('shop-buy', { id: sel, hero: +b.dataset.hero }); X.shopPick = null; }; });
+  view.querySelectorAll('[data-heal]').forEach(b => { b.onclick = () => (g.isHost ? g.act('shop-heal', { hero: +b.dataset.heal }) : xSuggest(`soin>${b.dataset.heal}`)); });
   const d = $('#shopDone');
   if (d) d.onclick = () => { X.shopPick = null; g.act('shop-done'); };
 }
@@ -678,15 +800,24 @@ function heroesHtml() {
     const u = h.profile.ultime;
     const ready = Exp.canUlt(run, i);
     const mine = myHero(run, i);
-    const res = t && t.phase === 'result' && t.results && X.mode === 'room' ? t.results[h.owner] : null;
+    const res = t && t.phase === 'result' && t.results && !h.away ? t.results[h.owner] || (X.mode === 'solo' ? Object.values(t.results)[0] : null) : null;
     const answered = t && t.phase === 'play' && t.answered && t.answered[h.owner] && X.mode === 'room';
+    // réponse validée, affichée dès l'envoi (la sienne : ce qu'on vient de valider)
+    const said = t && t.phase === 'play' && !h.away ? (h.owner === X.game.me.uid && t.myAnswer ? t.myAnswer : typeof (t.answered || {})[h.owner] === 'string' ? t.answered[h.owner] : '') : '';
+    // si quelqu'un a trouvé, c'est la réussite qui compte : les autres réponses passent au second plan
+    const guessCls = res ? (res.ok ? 'good' : t.ok ? 'dim' : 'bad') : 'sent';
     const aimable = aim && aim.kind === 'allie' && !h.ko && !(aim.notSelf && aim.hero === i);
     const shieldPct = h.shield ? Math.min(100, (h.shield / h.maxHp) * 100) : 0;
-    return `<div class="nx-unit hero ${active ? 'active' : ''} ${h.ko ? 'ko' : ''} ${h.away ? 'away' : ''} ${aimable ? 'aimable' : ''} ${hurt && hurt.some(a => a.taken) ? 'shake' : ''}" data-i="${i}" ${aimable ? `data-aim="${i}"` : ''}>
+    // ennemis qui visent ce héros (annoncé sur leur carte) ; menace : l'un d'eux frappe au prochain raté
+    const foes = h.ko ? [] : (c.enemies || []).filter(e => e.hp > 0 && (e.vise === i || e.vise === -2));
+    const threat = foes.some(e => e.cd <= 1);
+    return `<div class="nx-unit hero ${active ? 'active' : ''} ${h.ko ? 'ko' : ''} ${h.away ? 'away' : ''} ${aimable ? 'aimable' : ''} ${threat ? 'threat' : ''} ${hurt && hurt.some(a => a.taken) ? 'shake' : ''}" data-i="${i}" ${aimable ? `data-aim="${i}"` : ''}>
+      ${res ? `<div class="nx-guess ${guessCls}" title="${esc(res.text || 'Pas de réponse')}"><span>${res.text ? esc(res.text) : '<em>Pas de réponse</em>'}</span></div>` : said ? `<div class="nx-guess sent" title="${esc(said)}"><span>${esc(said)}</span></div>` : ''}
       <div class="nx-card">
         ${heroArt(h.key, pose, 150)}
+        ${foes.length ? `<span class="nx-visedby ${threat ? 'soon' : ''}" title="Visé par : ${esc(foes.map(e => e.name).join(', '))}${threat ? ' (attaque au prochain extrait raté)' : ''}">⚔ ${foes.length > 1 ? `×${foes.length}` : 'visé'}</span>` : ''}
         <div class="pops">${fx.join('')}</div>
-        ${answered ? '<span class="nx-flag good">✓</span>' : ''}${res ? `<span class="nx-flag ${res.ok ? 'good' : 'bad'}" title="${esc(res.text || '—')}">${res.ok ? '✓' : '✗'}</span>` : ''}
+        ${answered && !said ? '<span class="nx-flag good">✓</span>' : ''}
         ${(h.items || []).length ? `<div class="nx-items">${itemIcons(h, 'relic sm')}</div>` : ''}
         ${u ? `<button class="nx-abilbtn ${ready ? 'ready' : ''}" ${ready && mine && !h.ko ? `data-ult="${i}"` : 'disabled'} title="${esc(u.nom)} : ${esc(u.desc)}${h.cd > 0 ? ` (prête dans ${h.cd} tour${h.cd > 1 ? 's' : ''})` : ''}">${ultImg(u)}${h.cd > 0 ? `<b>${h.cd}</b>` : ''}</button>` : ''}
         ${buffsHtml(h)}
@@ -706,6 +837,17 @@ function heroesHtml() {
   }).join('');
 }
 
+
+// Cible annoncée d'un ennemi : la tête du héros visé (pendant son attaque : celui qu'il frappe)
+function viseHtml(run, e, attacks) {
+  const hit = (attacks || []).map(a => a.hero).filter(x => x >= 0);
+  const list = hit.length ? [...new Set(hit)] : e.vise === -2 ? 'all' : e.vise >= 0 ? [e.vise] : [];
+  if (list === 'all') return `<span class="nx-vise ${e.cd <= 1 ? 'soon' : ''}" title="Vise toute l'équipe">➜ Toute l'équipe</span>`;
+  if (!list.length) return '';
+  const hs = list.map(k => run.party[k]).filter(Boolean);
+  return `<span class="nx-vise ${hit.length || e.cd <= 1 ? 'soon' : ''}" title="${hit.length ? 'Frappe' : 'Vise'} ${esc(hs.map(heroLabel).join(', '))}">➜ ${hs.map(h => heroArt(h.key, 'head', 22)).join('')}${hs.length === 1 ? ` ${esc(heroLabel(hs[0]))}` : ''}</span>`;
+}
+
 function foesHtml() {
   const s = X.game.state;
   const run = s.run;
@@ -721,7 +863,7 @@ function foesHtml() {
     const pose = dead ? 'vaincu' : attacking ? 'attaque' : e.cd <= 1 ? 'pret' : 'base';
     const ticks = o ? (o.ticks || []).filter(k => k.enemy === i) : [];
     return `<button class="nx-unit foe ${e.kind} ${dead ? 'dead' : ''} ${c.target === i && !dead ? 'target' : ''} ${hit ? 'hit' : ''} ${attacking ? 'lunge' : ''}" data-i="${i}" ${canTarget && !dead ? '' : 'disabled'} title="${esc(Exp.TRAITS[e.trait] || e.name)}">
-      <div class="nx-card">${enemyArt(e, pose)}<div class="pops">${hit ? `<span class="pop dmg">-${hit.dealt}${hit.crit ? ' ⚡' : ''}</span>` : ''}${ticks.map(k => `<span class="pop dmg">-${k.dmg}</span>`).join('')}</div>${dead ? '' : buffsHtml(e)}</div>
+      <div class="nx-card">${enemyArt(e, pose)}${dead ? '' : viseHtml(run, e, o && o.attacks.filter(a => a.enemy === i && !a.stunned))}<div class="pops">${hit ? `<span class="pop dmg">-${hit.dealt}${hit.crit ? ' ⚡' : ''}</span>` : ''}${ticks.map(k => `<span class="pop dmg">-${k.dmg}</span>`).join('')}</div>${dead ? '' : buffsHtml(e)}</div>
       <div class="nx-plate">
         <span class="nx-head enemy">${dead ? '✕' : `<b class="nx-cd ${e.cd <= 1 ? 'soon' : ''}" title="Attaque après ${e.cd} extrait${e.cd > 1 ? 's' : ''} raté${e.cd > 1 ? 's' : ''}">${e.cd}</b>`}</span>
         <span class="nx-hp"><b>${dead ? 0 : e.hp}</b></span>
@@ -862,7 +1004,7 @@ function xBattle() {
   const t = g.state.turn;
   const title = t && t.phase === 'result' && t.info ? mainTitle(t.info.titles) : '?';
   view.innerHTML = `<div class="nexus ${c.kind || ''}">
-    <div class="nx-top-left"><button class="nx-exit" id="nxExit">${X.mode === 'solo' ? 'Quitter' : 'Quitter la room'}</button><span class="nx-floor">Étage ${run.floor} / ${Exp.FLOORS} · ${run.score} pts · 💠 ${run.fragments || 0}${X.mode === 'room' ? ` · ${esc(X.code)}` : ''}</span></div>
+    <div class="nx-top-left"><button class="nx-exit" id="nxExit">${X.mode === 'solo' ? 'Quitter' : 'Quitter la room'}</button><span class="nx-floor">${esc(floorLabel(run))} · ${run.score} pts · 💠 ${run.fragments || 0}${X.mode === 'room' ? ` · ${esc(X.code)}` : ''}</span></div>
     <div class="nx-party" id="nxParty">${partyHtml()}</div>
     <div class="nx-center">
       <div class="nx-title">${esc(title)}</div>
@@ -873,7 +1015,7 @@ function xBattle() {
       </div>
       <div class="nx-answer-wrap" id="nxAnswer">${xAnswerHtml()}</div>
       <div id="nxFuwagi">${fuwagiHtml()}</div>
-      <div class="nx-attrib">Extraits : <button class="link" id="atLink">AnimeThemes.moe</button> · génériques ${esc(Quiz.LEVEL_NAMES[c.level] || '').toLowerCase()}s</div>
+      <div class="nx-attrib">Extraits : <button class="link" id="atLink">AnimeThemes.moe</button> · génériques ${esc(Quiz.LEVEL_NAMES[(t && t.level) || c.level] || '').toLowerCase()}s</div>
     </div>
     <div class="nx-field">
       <div class="nx-foes" id="bFoes">${foesHtml()}</div>
@@ -991,8 +1133,8 @@ function xEnd() {
   view.innerHTML = `<div class="page exp">
     <div class="card exp-panel">
       <div class="big-ico">${run.won ? '🏆' : '💫'}</div>
-      <h2>${run.won ? 'Expédition réussie !' : run.party.every(h => h.ko) ? 'Expédition terminée' : 'Expédition abandonnée'}</h2>
-      <p>${run.won ? 'Votre équipe a vaincu les trois boss.' : `L'équipe est allée jusqu'à l'étage ${run.floor}.`}</p>
+      <h2>${run.won || (run.mode === 'infini' && run.cleared) ? 'Expédition réussie !' : run.party.every(h => h.ko) ? 'Expédition terminée' : 'Expédition abandonnée'}</h2>
+      <p>${!run.mode || run.mode === 'ancien' ? (run.won ? 'Votre équipe a vaincu les trois boss.' : `L'équipe est allée jusqu'à l'étage ${run.floor}.`) : run.cleared ? `${run.cleared > 1 ? `${run.cleared} étages finis` : `Étage ${run.floor} fini`} en ${esc((Exp.RATINGS[run.rating] || {}).name || '')} : l'étage ${(run.startFloor || 1) + run.cleared} est débloqué.` : `L'équipe est tombée à l'étage ${run.floor} (${esc((Exp.RATINGS[run.rating] || {}).name || '')}).`}</p>
       <div class="end-team">${run.party.map(h => `<div class="room-hero">${heroArt(h.key, run.won ? 'right' : h.ko ? 'wrong' : '', 56)}<div><b>${esc(heroLabel(h))}</b><div class="muted small">${heroOwner(h) ? `${esc(heroOwner(h))} · ` : ''}${h.ko ? 'KO' : `${h.hp} / ${h.maxHp} PV`}</div></div></div>`).join('')}</div>
       <div style="font-size:44px;font-weight:900;margin:6px 0">${run.score} pts</div>
       ${record ? '<div class="tag">Nouveau record !</div>' : ''}

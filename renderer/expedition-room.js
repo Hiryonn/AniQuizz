@@ -40,6 +40,8 @@ class ExpRoom {
       turn: null,       // { i, phase: loading | play | result, duration, level, hints, audio, startedAt, answered, outcome, info, results }
       message: '',
       full: false,
+      tower: { mode: 'standard', rating: 'facile', floor: 1 }, // choix de l'hôte (la tour)
+      suggest: {},      // uid -> { ctx, val } : suggestions des autres joueurs (route, objet, choix)
     };
     room.on('broadcast', (ev, p) => this.onMessage(ev, p));
     room.on('presence', players => this.onPresence(players));
@@ -131,8 +133,14 @@ class ExpRoom {
       case 'lobby':
         if (this.isHost || s.full || (p.to && p.to !== this.me.uid)) break; // room pleine : on reste dehors
         s.picks = p.picks || {};
+        if (p.tower) s.tower = p.tower;
         if (p.phase) s.phase = p.phase;
         if (p.run !== undefined) s.run = p.run;
+        break;
+      case 'suggest':
+        if (!p.uid) break;
+        if (p.val == null) delete s.suggest[p.uid];
+        else s.suggest[p.uid] = { ctx: String(p.ctx || ''), val: String(p.val) };
         break;
       case 'taken':
         if (p.to === this.me.uid) { delete s.picks[this.me.uid]; this.emit('taken', p); }
@@ -161,7 +169,7 @@ class ExpRoom {
         this.emit('go', s.turn);
         break;
       case 'answered':
-        if (s.turn && s.turn.i === p.i) s.turn.answered[p.uid] = true;
+        if (s.turn && s.turn.i === p.i) s.turn.answered[p.uid] = typeof p.text === 'string' && p.text ? p.text : true;
         break;
       case 'result':
         if (!s.turn || s.turn.i !== p.i) s.turn = { i: p.i, answered: {} };
@@ -203,6 +211,28 @@ class ExpRoom {
     return true;
   }
 
+  /** Hôte : la tour (mode standard | infini, difficulté facile | moyen | difficile, étage). */
+  setTower(t) {
+    if (!this.isHost) return;
+    this.state.tower = { ...this.state.tower, ...t };
+    this.sendLobby();
+    this.changed();
+  }
+
+  /**
+   * Suggestion d'un joueur (pas l'hôte : lui décide) : ctx dit à quel choix elle répond (la case
+   * où se trouve l'équipe, la récompense…), val ce qu'il propose ; la même suggestion l'enlève.
+   */
+  suggest(ctx, val) {
+    const cur = this.state.suggest[this.me.uid];
+    const same = cur && cur.ctx === ctx && cur.val === String(val);
+    const payload = { uid: this.me.uid, ctx, val: same ? null : String(val) };
+    if (payload.val == null) delete this.state.suggest[this.me.uid];
+    else this.state.suggest[this.me.uid] = { ctx, val: payload.val };
+    this.room.send('suggest', payload);
+    this.changed();
+  }
+
   // Réponse validée ; on peut la changer jusqu'à la fin du chrono
   answer(text) {
     const t = this.state.turn;
@@ -225,10 +255,12 @@ class ExpRoom {
   /* ------------------------------------ Hôte ------------------------------------ */
   sendLobby(to) {
     if (!this.isHost) return;
-    this.room.send('lobby', { to: to || null, picks: this.state.picks, phase: this.state.phase, run: to ? this.state.run : undefined });
+    this.room.send('lobby', { to: to || null, picks: this.state.picks, tower: this.state.tower, phase: this.state.phase, run: to ? this.state.run : undefined });
   }
 
   sendState(clearTurn = false) {
+    // cibles annoncées des ennemis, à jour après une capacité, un achat, un échange de place
+    if (this.state.run && this.state.run.combat) Exp.refreshAims(this.state.run);
     this.room.send('state', { run: this.state.run, clearTurn });
     if (this.onSave) this.onSave(this.state.run);
   }
@@ -257,7 +289,8 @@ class ExpRoom {
       this.sendLobby();
     } else if (ev === 'answer' && s.turn && p.i === s.turn.i && s.turn.phase === 'play') {
       this.answers[p.uid] = { text: String(p.text || '').slice(0, 200), ms: Math.max(0, +p.ms || 0) };
-      this.room.send('answered', { i: p.i, uid: p.uid });
+      // la réponse validée s'affiche tout de suite au-dessus du perso de ce joueur
+      this.room.send('answered', { i: p.i, uid: p.uid, text: this.answers[p.uid].text });
       this.checkAllDone();
     } else if (ev === 'skip' && s.turn && p.i === s.turn.i) {
       this.skipped.add(p.uid);
@@ -313,7 +346,7 @@ class ExpRoom {
     } else if (p.type === 'shop-done' && run.shop) {
       Exp.closeShop(run);
       this.sendState(true);
-    } else if (p.type === 'room' && !c && !run.reward && !run.event && !run.shop) {
+    } else if (p.type === 'room' && !c && !run.reward && !run.event && !run.shop && !run.nextFloor) {
       if (Exp.enter(run, +p.row, +p.lane)) {
         this.sendState(true);
         if (run.combat) this.combatLoop();
@@ -327,6 +360,10 @@ class ExpRoom {
       this.sendState(true);
       if (run.combat) this.combatLoop();
       else if (run.over) this.finish();
+    } else if (p.type === 'nextfloor' && run.nextFloor) {
+      if (!Exp.goNextFloor(run, Array.isArray(p.picks) ? p.picks : [])) return;
+      this.state.suggest = {};
+      this.sendState(true);
     } else if (p.type === 'next' && this.continueResult) {
       this.continueResult();
     } else if (p.type === 'giveup') {
@@ -352,7 +389,8 @@ class ExpRoom {
     if (this.mode === 'solo') party = (this.soloParty || []).map(h => ({ ...h, owner: this.me.uid, player: this.me.name }));
     else party = this.team().map(({ uid, pick }) => ({ ...pick, owner: uid, player: names[uid] || '' }));
     if (!party.length) return;
-    s.run = Exp.newRun({ party, seed, room: this.mode === 'room' });
+    s.run = Exp.newRun({ party, seed, room: this.mode === 'room', ...s.tower });
+    s.suggest = {};
     s.phase = 'run';
     if (this.mode === 'room') await this.shareDict();
     this.sendState(true);
@@ -411,7 +449,8 @@ class ExpRoom {
   // Un extrait jouable pour le combat en cours
   async pickClip(run) {
     const c = run.combat;
-    const settings = { rounds: 4, types: 'both', difficulty: c.level, discovery: 0.25 };
+    // le niveau est tiré à chaque extrait (en Moyen et Difficile aussi, des faciles passent parfois)
+    const settings = { rounds: 4, types: 'both', difficulty: Exp.songLevel(run), discovery: 0.25 };
     const players = this.state.players.map(p => ({ uid: p.key, seen: this.seenBy[p.key] || [] }));
     if (!players.some(p => p.uid === this.me.uid)) players.push({ uid: this.me.uid, seen: this.mySeen });
     for (let attempt = 0; attempt < 3 && !this.stopped; attempt++) {
