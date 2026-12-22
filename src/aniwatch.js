@@ -6,7 +6,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-function dataDirs(appData = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming')) {
+function dataDirs(appData = process.env.APPDATA || path.join(os.homedir(), ...(process.platform === 'darwin' ? ['Library', 'Application Support'] : ['AppData', 'Roaming']))) {
   return ['Ednid Anime', 'AniWatch'].map(n => path.join(appData, n, 'data'));
 }
 

@@ -9,7 +9,7 @@ const aniwatch = require('./aniwatch');
 // Statuts qui comptent comme « vu » : Terminé, En cours, Revisionnage
 const SEEN = new Set(['COMPLETED', 'CURRENT', 'REPEATING']);
 
-function appData() { return process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming'); }
+function appData() { return process.env.APPDATA || path.join(os.homedir(), ...(process.platform === 'darwin' ? ['Library', 'Application Support'] : ['AppData', 'Roaming'])); }
 
 function anirateLocal(dir = path.join(appData(), 'AniRate', 'data')) {
   try {
