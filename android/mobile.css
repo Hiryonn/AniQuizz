@@ -1,0 +1,74 @@
+/* AniQuizz sur téléphone : une colonne, et le combat de l'Expédition empilé */
+@media (max-width: 760px) {
+  .topbar { padding: 0 8px 0 14px; } .icon-btn { width: 44px; height: 44px; }
+  .ednid-account .ednid-name { display: none; }
+  .page { padding: 14px 14px 32px; }
+  .btn { min-height: 44px; } .btn.big { padding: 0 20px; }
+  .seg button { padding: 11px 13px; }
+  .code-input, .text-input, .answer-box input, .nx-answer input { font-size: 16px; }
+  .code-input { min-width: 0; height: 44px; }
+
+  /* Accueil */
+  .hero, .exp-hero { padding: 22px 20px; } .hero h1 { font-size: 27px; } .hero p { font-size: 14.5px; }
+  .hero .eq { display: none; }
+  .modes, .modes.two, .cols, .setup, .daily-grid, .heroes, .exp-map-wrap, .wr-body, .wr-body.three { grid-template-columns: minmax(0, 1fr) !important; }
+  .modes { gap: 10px; margin-top: 12px; }
+  .mode { min-height: 0; padding: 16px; } .mode.feature { min-height: 0; flex-wrap: wrap; }
+  .card { padding: 16px; }
+  .fact { padding: 10px; } .fact b { font-size: 20px; }
+  .code-big { font-size: 28px; letter-spacing: 5px; }
+
+  /* Partie */
+  .game { display: flex; flex-direction: column; padding: 10px; height: auto; min-height: 100%; }
+  .stage { padding: 54px 14px 74px; min-height: 420px; gap: 16px; border-radius: 16px; }
+  .round-no { top: 14px; left: 14px; } .round-meta { top: 12px; right: 12px; }
+  .timer { width: 116px; height: 116px; } .timer .num { font-size: 34px; } .stage .eq { height: 44px; }
+  .answer-box input { height: 50px; } .sugg button { padding: 13px 16px; }
+  .attrib { left: 12px; right: 12px; bottom: 10px; flex-wrap: wrap; }
+  .reveal { grid-template-columns: 104px minmax(0, 1fr); gap: 14px; } .reveal img { width: 104px; } .reveal h2 { font-size: 20px; } .reveal .song { font-size: 14px; margin-top: 10px; }
+  .step { width: 30%; min-width: 0; } .podium { gap: 8px; }
+  .recap .row { grid-template-columns: 22px 40px minmax(0, 1fr) auto; gap: 8px; padding: 8px; }
+
+  /* Générique du jour */
+  .daily-head { flex-wrap: wrap; } .daily-head h1 { font-size: 22px; }
+  .hints { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Garde-robe, choix du personnage */
+  .wr-head { flex-wrap: wrap; } .wr-head h1 { font-size: 24px; }
+  .wr-list { position: static; max-height: 230px; overflow-y: auto; }
+  .cp-modal { width: 100vw; max-width: none; height: 100%; max-height: none; border-radius: 0; }
+  .cp-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(120px, 34%) minmax(0, 1fr); }
+  .cp-list { border-right: 0; border-bottom: 1px solid var(--line); }
+  .stat { grid-template-columns: minmax(0, 1fr) 60px 74px; }
+  .modal { width: 94vw; padding: 18px; } .actions { flex-wrap: wrap; }
+
+  /* Expédition */
+  .exp-bar { flex-wrap: wrap; gap: 10px; padding: 12px; } .hpwrap { width: 100%; }
+  .exp-map { height: 460px; } .node { width: 46px; height: 46px; margin: -23px 0 0 -23px; font-size: 21px; }
+  .exp-panel { padding: 18px 14px; } .relic-choice { grid-template-columns: minmax(0, 1fr); }
+  .exp-map.nx-map { height: 440px; } .nx-event-opts .btn { min-width: 0; width: 100%; height: auto; padding: 10px; } .nx-row .nx-order { position: static; }
+  .team-slot { align-items: flex-start; position: relative; } .slot-del { position: absolute; top: 0; right: 0; } .team-art { width: 56px; } .team-fields { min-width: 0; padding-right: 26px; }
+  .hero-pick { min-width: 0; } .nf-hero { width: 100%; } .team-fields { grid-template-columns: minmax(0, 1fr); }
+  .nx-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nexus { padding: 8px 8px 10px; display: flex; flex-direction: column; justify-content: space-between; overflow-x: hidden; overflow-y: auto; }
+  .nexus > * { flex: none; min-width: 0; }
+  .nx-top-left { position: static; flex-direction: row; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .nx-party { display: none; }
+  .nx-center { width: 100%; } .nx-title { min-width: 0; width: 100%; font-size: 18px; }
+  .nx-row { width: 100%; } .nx-screen { width: auto; flex: 1; min-width: 0; height: 176px; margin: 0; padding: 8px; }
+  .nx-screen .timer.small { width: 84px; height: 84px; } .nx-loading { font-size: 28px; }
+  .nx-order { margin: 0 0 0 4px; } .nx-ord { width: 34px; height: 34px; }
+  .nx-result img { width: 74px; } .nx-result { gap: 10px; }
+  .nx-answer-wrap { width: 100%; } .nx-answer input, .nx-answer.done { height: 44px; border-radius: 8px; } .nx-answer .sugg { top: 48px; max-height: 40vh; overflow-y: auto; }
+  .nx-actions { flex-wrap: wrap; justify-content: center; }
+  .nx-field { flex-direction: column; align-items: center; gap: 34px; padding: 16px 0 6px; }
+  .nx-ring { display: none; }
+  .nx-foes, .nx-heroes { width: 100%; justify-content: center; gap: 6px !important; align-items: flex-start; margin: 0; }
+  .nx-unit { width: auto; flex: 1 1 0; min-width: 0; max-width: 130px; }
+  .nx-card { height: 118px; } .nx-card .b-emoji { font-size: 48px; margin-bottom: 20px; }
+  .nx-plate { height: 24px; padding-left: 26px; } .nx-head { width: 28px; height: 28px; top: -4px; } .nx-head .avatar-svg { width: 28px; height: 40px; }
+  .nx-name { font-size: 11.5px; padding-right: 4px; } .nx-sub { font-size: 10px; } .nx-guess { font-size: 11px; padding: 4px 8px; bottom: calc(100% + 6px); max-width: 130%; } .nx-hp { font-size: 11px; left: 22px; bottom: -14px; } .nx-cd { font-size: 14px; }
+  .nx-abilbtn { width: 38px; height: 38px; right: 3px; bottom: 3px; } .nx-buffs { right: 3px; } .nx-buff { width: 20px; height: 20px; }
+  .succes-pop { left: 12px; right: 12px; max-width: none; bottom: 14px; }
+  .toast { width: max-content; max-width: 92vw; }
+}
